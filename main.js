@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { Stage, P } from './stage.js'; import { TABLES, makeBall, cloneBall, strike, simulate, advance, minElev } from './physics.js';
-import { MODES, startLayout, judge } from './rules.js'; import { LEVELS, plan } from './ai.js'; import { CUES, stat } from './cues.js'; import { STEPS } from './tutorial.js'; import * as SND from './sound.js';
+import { MODES, startLayout, judge } from './rules.js'; import { LEVELS, plan } from './ai.js'; import { CUES, stat } from './cues.js'; import { STEPS } from './tutorial.js'; import * as SND from './sound.js?v=2';
 const $ = (s) => document.querySelector(s), KEY = 'billiards/v1', V3 = THREE.Vector3, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const save = Object.assign({ coins: 0, owned: ['house'], cue: 'house', mode: 'four', tut: [], sound: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} $('#coins b').textContent = save.coins.toLocaleString(); };
@@ -48,7 +48,7 @@ function toast(t) { const e = $('#toast'); e.classList.remove('on'); void e.offs
 const elevNow = () => Math.max(minElev(S.balls, S.turn, S.phi, S.b, T()), S.lift);
 const shotNow = (V) => ({ phi: S.phi, V, a: S.a, b: S.b, elev: elevNow() });
 
-let job = 0, worker = null; try { worker = new Worker('ai-worker.js?v=1', { type: 'module' }); worker.onerror = () => { worker = null; }; } catch {}
+let job = 0, worker = null; try { worker = new Worker('ai-worker.js?v=2', { type: 'module' }); worker.onerror = () => { worker = null; }; } catch {}
 function think() { const id = ++job, d = { id, balls: S.balls.map(cloneBall), cue: S.turn, mode: S.mode, level: S.level }, go = (shot) => { if (id === job && S.phase === 'ai' && !S.aiShot) S.aiShot = { shot, t: 0, from: S.phi }; }; S.aiShot = null;
   if (worker) { worker.onmessage = ({ data }) => data.id === id && go(data.shot); worker.postMessage(d); setTimeout(() => { if (id === job && S.phase === 'ai' && !S.aiShot) go(plan(d.balls, d.cue, d.mode, d.level)); }, 5000); } else setTimeout(() => go(plan(d.balls, d.cue, d.mode, d.level)), 60); }
 function shoot(shot) { S.shot = shot; S.phase = 'strike'; S.st = 0; S.gap0 = S.gap; stage.showPaths([]); $('#hud').classList.add('busy'); S.hist.push(S.balls.map(cloneBall)); if (S.hist.length > 50) S.hist.shift(); }
@@ -78,9 +78,10 @@ $('#elev').oninput = (e) => { S.lift = e.target.value * Math.PI / 180; S.dirty =
 function power() { const H = $('#power').clientHeight || 300; $('#power i').style.transform = `translateY(${S.pull * (H - 40)}px)`; const h = S.kind === 'tut'; $('#power em').hidden = !h; if (h) $('#power em').style.top = 10 + pullOf(STEPS[S.step].V) * (H - 40) + 'px'; }
 let py = 0; const setPull = (p) => { S.pull = clamp(p, 0, 1); S.dirty = true; power(); }, release = (ok) => { const p = S.pull; if (ok && p > 0.04 && canAim() && !S.stand) { shoot(shotNow(powerV(p))); } setPull(0); };
 grab($('#power'), (e, first) => { if (first) py = e.clientY; if (!S.stand) setPull((e.clientY - py) / (Math.min($('#power').clientHeight, innerHeight - py - 6) - 40 > 120 ? $('#power').clientHeight - 40 : Math.max(60, innerHeight - py - 10))); }, release);
-const stand = (v) => { if (v && !canAim()) return; S.stand = v; if (v) setPull(0); }; const sb = $('#stand'); sb.onpointerdown = (e) => { sb.setPointerCapture(e.pointerId); stand(true); }; sb.onpointerup = sb.onpointercancel = () => stand(false); sb.oncontextmenu = (e) => e.preventDefault();
-let charge = false; addEventListener('keydown', (e) => { if (S.screen !== 'hud' || e.target.type === 'range') return; const f = e.shiftKey ? 0.0006 : 0.006; if (e.key === 'ArrowLeft') turn(-f); else if (e.key === 'ArrowRight') turn(f); else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { if (canAim()) setTip(S.a, S.b + (e.key === 'ArrowUp' ? 0.03 : -0.03)); } else if (e.code === 'KeyV') stand(true); else if (e.code === 'Space') { if (e.target.closest?.('button')) e.target.blur(); if (canAim()) charge = true; } else if (e.key === 'Escape') { charge = false; setPull(0); return; } else return; e.preventDefault(); });
-addEventListener('keyup', (e) => { if (e.code === 'KeyV') stand(false); if (e.code === 'Space' && charge) { charge = false; release(true); } }); addEventListener('blur', () => { charge = false; stand(false); setPull(0); });
+const stand = (v) => { if (v && !canAim()) return; S.stand = v; if (v) { charge = false; setPull(0); } }; const sb = $('#stand'); sb.onpointerdown = (e) => { sb.setPointerCapture(e.pointerId); stand(true); }; sb.onpointerup = sb.onpointercancel = () => stand(false); sb.oncontextmenu = (e) => e.preventDefault();
+const SHOOT = new Set(['KeyS', 'ArrowDown']), TIP = { KeyI: [0, 1], KeyK: [0, -1], KeyJ: [-1, 0], KeyL: [1, 0] };
+let charge = false; addEventListener('keydown', (e) => { if (S.screen !== 'hud' || e.target.type === 'range') return; const f = e.shiftKey ? 0.0006 : 0.006; if (e.key === 'ArrowLeft') turn(-f); else if (e.key === 'ArrowRight') turn(f); else if (TIP[e.code]) { if (canAim()) setTip(S.a + TIP[e.code][0] * 0.03, S.b + TIP[e.code][1] * 0.03); } else if (e.code === 'Space') { if (e.target.closest?.('button')) e.target.blur(); if (!e.repeat) stand(true); } else if (SHOOT.has(e.code)) { if (!e.repeat && canAim() && !S.stand) charge = true; } else if (e.key === 'Escape') { charge = false; setPull(0); return; } else return; e.preventDefault(); });
+addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); stand(false); } if (SHOOT.has(e.code) && charge) { charge = false; release(true); } }); addEventListener('blur', () => { charge = false; stand(false); setPull(0); });
 
 // ---------- 튜토리얼 경로 ----------
 function paths() { if (S.kind !== 'tut' || S.phase !== 'aim') return stage.showPaths([]); const s = STEPS[S.step], bs = S.balls.map(cloneBall); strike(bs[0], shotNow(S.pull > 0.04 ? powerV(S.pull) : s.V), T(), cueSpec()); const o = simulate(bs, T(), { record: true }), L = S.balls.map(() => []); let g = null;
@@ -110,4 +111,4 @@ function camera(dt) { const portrait = stage.aspect < 1, b = S.phase === 'roll' 
   stage.moveCam(pos, look, S.snap ? 1 : 1 - Math.exp(-k * dt)); S.snap = false; }
 let last = performance.now(); function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); stage.perf((now - last) / 1000); last = now; step(dt); stage.render(S.screen === 'shop', S.clock); requestAnimationFrame(loop); }
 muteUI(); store(); home(); requestAnimationFrame(loop);
-window.__b = { S, save, stage, step, start, startStep, shoot, shotNow, powerV, setTip, shop, store, home, run: (s) => { for (let t = 0; t < s; t += 1 / 60) step(1 / 60); stage.render(S.screen === 'shop', S.clock); } };
+window.__b = { S, SND, save, stage, step, start, startStep, shoot, shotNow, powerV, setTip, shop, store, home, run: (s) => { for (let t = 0; t < s; t += 1 / 60) step(1 / 60); stage.render(S.screen === 'shop', S.clock); } };

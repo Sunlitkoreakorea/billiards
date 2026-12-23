@@ -1,12 +1,19 @@
-let ac, out, noise, roll; export const snd = { on: true };
-export function unlock() { if (ac) { ac.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ac = new C(); out = ac.createDynamicsCompressor(); out.connect(ac.destination);
-  noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 260; roll = ac.createGain(); roll.gain.value = 0; s.connect(f).connect(roll).connect(out); s.start(); }
-const tone = (f, g, d, type = 'sine', f2) => { const o = ac.createOscillator(), a = ac.createGain(), t = ac.currentTime; o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(1e-4, t + d); o.connect(a).connect(out); o.start(); o.stop(t + d); };
-const hiss = (f, q, g, d) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), a = ac.createGain(), t = ac.currentTime; s.buffer = noise; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(1e-4, t + d); s.connect(b).connect(a).connect(out); s.start(t, Math.random() * 0.8); s.stop(t + d); };
-const ok = () => ac && snd.on;
-export const ball = (v) => { if (!ok()) return; const g = Math.min(1, (v / 3) ** 0.8) * 0.7; tone(2350 + v * 130, g * 0.5, 0.045); tone(4100 + v * 200, g * 0.35, 0.025); tone(6900, g * 0.16, 0.014); hiss(3600, 0.8, g * 0.7, 0.012); };
-export const rail = (v) => { if (!ok()) return; const g = Math.min(1, v / 3) * 0.7; tone(130, g * 0.8, 0.13, 'sine', 65); hiss(420, 0.9, g * 0.8, 0.07); };
-export const cue = (v, miss) => { if (!ok()) return; const g = 0.25 + Math.min(1, v / 5) * 0.6; if (miss) { hiss(2600, 3, g, 0.09); tone(1500, g * 0.3, 0.07, 'triangle', 700); return; } tone(860, g * 0.5, 0.05, 'triangle', 520); tone(210, g * 0.5, 0.08, 'sine', 120); hiss(1500, 1, g * 0.6, 0.02); };
-export const rolling = (v) => { if (roll) roll.gain.setTargetAtTime(snd.on ? Math.min(0.09, v * 0.022) : 0, ac.currentTime, 0.05); };
-export const coin = () => { if (!ok()) return; tone(1320, 0.16, 0.12, 'triangle'); setTimeout(() => tone(1760, 0.16, 0.3, 'triangle'), 90); };
+// 실제 녹음(sfx/sfx.wav, Freesound CC0)을 세기에 맞춰 고르고 번갈아 튼다
+import { SFX } from './sfx/sfx.js';
+let ac, out, buf, roll, rollF, last = {}; export const snd = { on: true };
+const raw = fetch(new URL('./sfx/sfx.wav', import.meta.url)).then((r) => r.arrayBuffer()).catch(() => null);
+export async function unlock() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  ac = new C(); ac.resume(); out = ac.createDynamicsCompressor(); out.threshold.value = -8; out.connect(ac.destination); const d = await raw; if (!d) return; buf = await ac.decodeAudioData(d);
+  const s = ac.createBufferSource(), [t, n] = SFX.roll[0]; s.buffer = buf; s.loop = true; s.loopStart = t; s.loopEnd = t + n; rollF = s; roll = ac.createGain(); roll.gain.value = 0; s.connect(roll).connect(out); s.start(0, t);
+}
+function play(name, gain, rate = 1, cut = 20000) {
+  if (!buf || !snd.on || gain < 0.004) return; const L = SFX[name]; let i = Math.floor(Math.random() * L.length); if (L.length > 1 && i === last[name]) i = (i + 1) % L.length; last[name] = i;
+  const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); s.buffer = buf; s.playbackRate.value = rate * (0.97 + Math.random() * 0.06); g.gain.value = gain; f.type = 'lowpass'; f.frequency.value = cut; s.connect(f).connect(g).connect(out); s.start(0, L[i][0], L[i][1]);
+}
+export const ball = (v) => play(v < 0.7 ? 'ballSoft' : 'ball', Math.min(1, (v / 3.2) ** 0.85), 1, Math.min(20000, 3500 + v * 6000)); // 약하게 닿으면 둔한 소리
+export const rail = (v) => play('rail', Math.min(1, (v / 3) ** 0.9), 0.94 + Math.min(v, 5) * 0.03);
+export const cue = (v, miss) => (miss ? play('miss', 0.8, 1.25) : play(v < 1.5 ? 'cueSoft' : 'cue', 0.18 + Math.min(1, v / 4.5) * 0.75));
+export const rolling = (v) => { if (!roll) return; roll.gain.setTargetAtTime(snd.on ? Math.min(0.16, v * 0.05) : 0, ac.currentTime, 0.06); rollF.playbackRate.setTargetAtTime(0.75 + Math.min(v, 5) * 0.14, ac.currentTime, 0.08); };
+export const coin = () => play('coin', 0.6);
+export const state = () => ({ ctx: ac?.state, loaded: !!buf, len: buf?.duration });
