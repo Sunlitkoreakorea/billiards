@@ -1,0 +1,93 @@
+import * as THREE from './vendor/three.module.min.js';
+import { TABLES } from './physics.js'; import * as TX from './textures.js';
+const V3 = THREE.Vector3, Std = (o) => new THREE.MeshStandardMaterial(o);
+export const P = (x, y, z = 0) => new V3(x, z, -y); // 물리 좌표 → 화면 좌표
+const COLORS = [['#f4f0e4', '#c01f2a'], ['#f2b50f', '#b5202a'], ['#b80f1c', '#f3e9d6'], ['#b80f1c', '#f3e9d6']];
+
+// 단면(바깥쪽 거리 d, 높이 h)을 네모 테두리로 두른다
+function frame(prof, L, W, mat, uvs = 1) {
+  const pos = [], uv = [], C = [[1, 1], [-1, 1], [-1, -1], [1, -1]]; let acc = 0;
+  for (let i = 0; i + 1 < prof.length; i++) { const [d0, h0] = prof[i], [d1, h1] = prof[i + 1], len = Math.hypot(d1 - d0, h1 - h0);
+    for (let s = 0; s < 4; s++) { const a = C[s], b = C[(s + 1) % 4], q = (c, d, h) => P(c[0] * (L / 2 + d), c[1] * (W / 2 + d), h), v = [q(a, d0, h0), q(b, d0, h0), q(b, d1, h1), q(a, d1, h1)], ln = s % 2 ? W : L;
+      const U = [[0, acc], [ln, acc], [ln + d1, acc + len], [-d1, acc + len]]; for (const k of [0, 2, 1, 0, 3, 2]) { pos.push(v[k].x, v[k].y, v[k].z); uv.push(U[k][0] * uvs, U[k][1] * uvs * 4); } }
+    acc += len; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+  mat.side = THREE.DoubleSide; const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m;
+}
+
+export function makeCue(s) {
+  const g = new THREE.Group(), part = (y0, y1, r0, r1, mat) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, y1 - y0, 28, 1), mat); m.position.y = (y0 + y1) / 2; m.castShadow = true; g.add(m); return m; };
+  part(0, 0.006, 0.0056, 0.0059, Std({ color: '#3c6f9c', roughness: 1 })); part(0.006, 0.022, 0.0059, 0.0061, Std({ color: '#f3efe4', roughness: 0.35 }));
+  part(0.022, 0.7, 0.0061, 0.0102, s.shaft === 'carbon' ? Std({ color: '#17181b', roughness: 0.28, metalness: 0.4 }) : Std({ map: TX.tex(vert(TX.wood('#e6c993', '#b98d50', 512, 128, 50))), color: '#c9c0b4', roughness: 0.4 }));
+  part(0.7, 0.722, 0.0104, 0.0106, Std({ color: s.ring, roughness: 0.2, metalness: 0.85 }));
+  const t = TX.butt(s); t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.y = -1; t.offset.y = 1; part(0.722, 1.4, 0.0106, 0.0145, new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.12 }));
+  part(1.4, 1.42, 0.0145, 0.0135, Std({ color: '#111', roughness: 0.9 })); return g;
+}
+function vert(c) { const d = document.createElement('canvas'); d.width = c.height; d.height = c.width; const g = d.getContext('2d'); g.translate(d.width, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); return d; }
+
+export class Stage {
+  constructor(canvas) {
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.dpr = Math.min(devicePixelRatio || 1, 2); this.slow = 0; this.cam = new THREE.PerspectiveCamera(42, 1, 0.02, 40); this.pos = new V3(2, 1, 2); this.look = new V3(); this.tex = COLORS.map(([a, b]) => TX.ballTex(a, b));
+    this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#0b0807'); this.balls = []; this.env(); this.room(); this.shopScene(); this.resize(); addEventListener('resize', () => this.resize());
+  }
+  env() { // 공에 비칠 조명과 방
+    const s = new THREE.Scene(), box = (w, h, d, x, y, z, c, k = 1) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); };
+    box(12, 7, 10, 0, 2, 0, '#2a1a12', 0.5); for (const x of [-1.1, 0, 1.1]) box(0.75, 0.03, 0.55, x, 1.5, 0, '#fff1d8', 26); box(5, 0.02, 3, 0, -0.35, 0, '#12406e', 0.9);
+    const pm = new THREE.PMREMGenerator(this.r); this.envMap = pm.fromScene(s, 0.012, 0.05, 30).texture; this.scene.environment = this.envMap; this.scene.environmentIntensity = 0.55;
+  }
+  room() {
+    const S = this.scene, add = (m, x, y, z) => { m.position.set(x, y, z); S.add(m); return m; }, F = -0.8;
+    const fl = add(new THREE.Mesh(new THREE.PlaneGeometry(12, 10), Std({ map: TX.tex(TX.wood('#4a2d1c', '#1c0d06', 1024, 512, 200), 5, 6), color: '#7a7068', roughness: 0.55 })), 0, F, 0); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true;
+    const wt = TX.wall(); for (const [w, x, z, ry] of [[12, 0, -5, 0], [12, 0, 5, Math.PI], [10, -6, 0, Math.PI / 2], [10, 6, 0, -Math.PI / 2]]) { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(w, 3.4), new THREE.MeshBasicMaterial({ map: wt, color: '#d6c6ba' })), x, F + 1.7, z); m.rotation.y = ry; }
+    const ceil = add(new THREE.Mesh(new THREE.PlaneGeometry(12, 10), new THREE.MeshBasicMaterial({ color: '#0c0908' })), 0, F + 3.4, 0); ceil.rotation.x = Math.PI / 2;
+    // 옆 테이블들
+    const wd = Std({ color: '#4a2817', roughness: 0.5, emissive: '#1c0e07' }), lampM = new THREE.MeshBasicMaterial({ color: '#ffe6bd' });
+    for (const [x, z] of [[-3.1, -3.5], [2.2, -3.5], [-2.2, 3.5], [3.1, 3.5]]) { add(new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.16, 1.55), wd), x, -0.06, z); add(new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.01, 1.2), new THREE.MeshBasicMaterial({ color: '#0e3f63' })), x, 0.03, z); add(new THREE.Mesh(new THREE.BoxGeometry(2, 0.6, 0.9), wd), x, -0.45, z); add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.3), lampM), x, 1.45, z); }
+    // 조명
+    this.lamp = new THREE.Group(); for (const x of [-0.75, 0, 0.75]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.05, 0.5), Std({ color: '#15110f', roughness: 0.4 })), e = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.46), new THREE.MeshBasicMaterial({ color: '#fff4e0' })); h.position.set(x, 1.4, 0); e.position.set(x, 1.373, 0); e.rotation.x = Math.PI / 2; this.lamp.add(h, e); } S.add(this.lamp);
+    for (const x of [-0.72, 0.72]) { const l = new THREE.SpotLight('#fff0d9', 3.6, 6, 1.15, 0.7, 1.6); l.position.set(x, 1.7, 0); l.target.position.set(x * 0.9, 0, 0); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.camera.near = 0.4; l.shadow.camera.far = 3.2; l.shadow.radius = 5; l.shadow.bias = -0.0004; l.shadow.normalBias = 0.004; S.add(l, l.target); }
+    S.add(new THREE.HemisphereLight('#ffe9cf', '#5a7a80', 0.75));
+    this.paths = new THREE.Group(); S.add(this.paths); this.pathM = ['#ffffff', '#ff8d80', '#ffe08a'].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+    this.ghost = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.28, depthWrite: false })); this.ghost.visible = false; S.add(this.ghost);
+  }
+  setTable(mode) {
+    if (this.mode === mode) return; this.mode = mode; if (this.table) { this.scene.remove(this.table); this.table.traverse((o) => { o.geometry?.dispose(); }); }
+    const T = this.T = TABLES[mode], g = this.table = new THREE.Group(), { L, W, railH: H } = T, col = mode === 'four' ? '#04804a' : '#0560b4';
+    const ct = TX.cloth(col); ct.repeat.set(L * 7, W * 7); const cm = new THREE.MeshPhysicalMaterial({ map: ct, color: '#8c8c8c', specularIntensity: 0.15, roughness: 1, sheen: 0.08, sheenRoughness: 0.5, sheenColor: new THREE.Color(col), envMapIntensity: 0.35 });
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(L + 0.08, W + 0.08), cm); bed.rotation.x = -Math.PI / 2; bed.receiveShadow = true; g.add(bed);
+    const c2 = ct.clone(); c2.repeat.set(7, 1.75); const cm2 = cm.clone(); cm2.map = c2; cm2.emissive = new THREE.Color(col); cm2.emissiveIntensity = 0.16; g.add(frame([[0.02, 0], [0.012, H - 0.012], [0, H - 0.002], [0.003, H + 0.001], [0.05, H + 0.003]], L, W, cm2));
+    const wm = new THREE.MeshPhysicalMaterial({ map: TX.tex(TX.wood('#5b2c18', '#1f0a04'), 0.8, 1.6), roughness: 0.33, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+    g.add(frame([[0.05, H - 0.004], [0.052, H + 0.004], [0.15, H + 0.004], [0.16, H - 0.001], [0.166, H - 0.014], [0.166, -0.07], [0.13, -0.1], [0.05, -0.19], [0.0, -0.19]], L, W, wm));
+    const base = new THREE.Mesh(new THREE.BoxGeometry(L - 0.5, 0.45, W - 0.35), wm); base.position.y = -0.4; base.castShadow = true; g.add(base); for (const x of [-1, 1]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, W - 0.15), wm); f.position.set(x * (L / 2 - 0.5), -0.7, 0); g.add(f); }
+    const dg = new THREE.CircleGeometry(0.0055, 20), dm = Std({ color: '#f3ead6', roughness: 0.3 }), dot = (x, y) => { const m = new THREE.Mesh(dg, dm); m.rotation.x = -Math.PI / 2; m.position.copy(P(x, y, H + 0.0046)); g.add(m); };
+    for (let i = 0; i <= 8; i++) for (const s of [-1, 1]) dot(-L / 2 + i * L / 8, s * (W / 2 + 0.09)); for (let i = 0; i <= 4; i++) for (const s of [-1, 1]) dot(s * (L / 2 + 0.09), -W / 2 + i * W / 4);
+    this.scene.add(g); this.setBalls([]);
+  }
+  setBalls(colors) {
+    for (const b of this.balls) { this.scene.remove(b.m, b.s); b.m.geometry.dispose(); } const R = this.T.R; this.blobT ??= TX.blob();
+    this.balls = colors.map((c) => { const m = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 40), new THREE.MeshPhysicalMaterial({ map: this.tex[c], roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1 })); m.castShadow = true; m.quaternion.setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, 0));
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.5, R * 2.5), new THREE.MeshBasicMaterial({ map: this.blobT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); s.rotation.x = -Math.PI / 2; this.scene.add(m, s); return { m, s }; });
+  }
+  place(bs) { bs.forEach((b, i) => { const o = this.balls[i]; o.m.position.copy(P(b.x, b.y, this.T.R)); o.s.position.copy(P(b.x, b.y, 0.0006)); }); }
+  spin(bs, dt) { const q = new THREE.Quaternion(), a = new V3(); bs.forEach((b, i) => { a.set(b.wx, b.wz, -b.wy); const w = a.length(); if (w > 1e-4) this.balls[i].m.quaternion.premultiply(q.setFromAxisAngle(a.divideScalar(w), w * dt)); }); }
+  setCue(spec) { if (this.cueId === spec.id) return; this.cueId = spec.id; if (this.cue) this.scene.remove(this.cue); this.cue = makeCue(spec); this.scene.add(this.cue); }
+  poseCue(ball, s, gap, lift = 0) { // 큐 끝이 당점을 향하게
+    const R = this.T.R, ce = Math.cos(s.elev), se = Math.sin(s.elev), q = [Math.cos(s.phi) * ce, Math.sin(s.phi) * ce, -se], r = [Math.sin(s.phi), -Math.cos(s.phi), 0], u = [Math.cos(s.phi) * se, Math.sin(s.phi) * se, ce], c = Math.sqrt(Math.max(0, 1 - s.a * s.a - s.b * s.b));
+    const p = [0, 1, 2].map((i) => R * (-c * q[i] + s.a * r[i] + s.b * u[i]) - q[i] * gap); this.cue.position.copy(P(ball.x + p[0], ball.y + p[1], R + p[2] + lift)); this.cue.quaternion.setFromUnitVectors(new V3(0, 1, 0), P(-q[0], -q[1], -q[2]));
+  }
+  showPaths(list, ghost) { // list: [{pts:[[x,y]..], c}]
+    for (const m of [...this.paths.children]) { m.geometry.dispose(); this.paths.remove(m); } this.ghost.visible = !!ghost; if (ghost) { this.ghost.scale.setScalar(this.T.R * 0.995); this.ghost.position.copy(P(ghost[0], ghost[1], this.T.R)); }
+    for (const { pts, c } of list) { const pos = [], w = 0.0032; for (let i = 0; i + 1 < pts.length; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], d = Math.hypot(x1 - x0, y1 - y0); if (d < 1e-6) continue; const nx = -(y1 - y0) / d * w, ny = (x1 - x0) / d * w, v = [P(x0 + nx, y0 + ny, 0.0015), P(x0 - nx, y0 - ny, 0.0015), P(x1 + nx, y1 + ny, 0.0015), P(x1 - nx, y1 - ny, 0.0015)]; for (const k of [0, 1, 2, 2, 1, 3]) pos.push(v[k].x, v[k].y, v[k].z); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); this.paths.add(new THREE.Mesh(g, this.pathM[c])); }
+  }
+  shopScene() { const s = this.shop = new THREE.Scene(); s.background = new THREE.Color('#120d0b'); s.environment = this.envMap; s.environmentIntensity = 0.9; const l = new THREE.DirectionalLight('#fff0dc', 2.6); l.position.set(1, 2, 3); s.add(l); this.shopCam = new THREE.PerspectiveCamera(30, 1, 0.01, 20); this.shopG = new THREE.Group(); s.add(this.shopG); }
+  shopCue(spec) { this.shopG.clear(); const c = makeCue(spec); this.shopSpin = c; c.position.y = -0.71; const h = new THREE.Group(); h.add(c); this.shopHold = h; this.shopG.add(h); }
+  resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.aspect = w / h; this.cam.aspect = w / h; this.cam.fov = w < h ? 58 : 42; this.cam.updateProjectionMatrix(); }
+  moveCam(pos, look, k) { this.pos.lerp(pos, k); this.look.lerp(look, k); this.cam.position.copy(this.pos); this.cam.lookAt(this.look); }
+  perf(dt) { if (document.hidden || dt > 0.2) return; this.slow = this.slow * 0.97 + dt * 0.03; if (this.slow > 0.026 && this.dpr > 0.8) { this.dpr = Math.max(0.75, this.dpr * 0.82); this.slow = 0.014; this.resize(); } }
+  render(shop, t) {
+    if (shop) { const p = this.aspect < 1, c = this.shopCam; c.aspect = this.aspect; c.position.set(0, 0, p ? 2.7 : 2.5); const w = innerWidth, h = innerHeight; if (p) c.setViewOffset(w, h, 0, -h * 0.085, w, h); else c.setViewOffset(w, h, -w * 0.19, h * 0.1, w, h); c.updateProjectionMatrix(); this.shopHold.rotation.y = t * 0.6; this.shopG.rotation.z = p ? -1.15 : -1.05; this.shopG.scale.setScalar(p ? 0.42 : 0.8); this.r.render(this.shop, c); return; }
+    this.lamp.visible = this.cam.position.y < 1.05; this.r.render(this.scene, this.cam);
+  }
+}
