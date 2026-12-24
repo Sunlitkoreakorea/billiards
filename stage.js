@@ -73,7 +73,7 @@ export class Stage {
     this.lamp = new THREE.Group(); for (const x of [-0.75, 0, 0.75]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.05, 0.5), Std({ color: '#15110f', roughness: 0.4 })), e = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.46), new THREE.MeshBasicMaterial({ color: '#fff4e0' })); h.position.set(x, 1.4, 0); e.position.set(x, 1.373, 0); e.rotation.x = Math.PI / 2; this.lamp.add(h, e); } S.add(this.lamp);
     for (const x of [-0.72, 0.72]) { const l = new THREE.SpotLight('#fff0d9', 3.6, 6, 1.15, 0.7, 1.6); l.position.set(x, 1.7, 0); l.target.position.set(x * 0.9, 0, 0); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.camera.near = 0.4; l.shadow.camera.far = 3.2; l.shadow.radius = 5; l.shadow.bias = -0.0004; l.shadow.normalBias = 0.004; S.add(l, l.target); }
     S.add(new THREE.HemisphereLight('#ffe9cf', '#5a7a80', 0.75));
-    this.paths = new THREE.Group(); S.add(this.paths); this.pathM = ['#ffffff', '#ff8d80', '#ffe08a'].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+    this.paths = new THREE.Group(); S.add(this.paths); this.pathM = ['#ffffff', '#ff8d80', '#ffe08a', '#ffd21f', '#ffffff'].map((c, i) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: i === 4 ? 0.22 : 0.75, depthWrite: false, side: THREE.DoubleSide }));
     this.ghost = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.28, depthWrite: false })); this.ghost.visible = false; S.add(this.ghost);
   }
   setTable(mode) {
@@ -103,9 +103,13 @@ export class Stage {
     const R = this.T.R, ce = Math.cos(s.elev), se = Math.sin(s.elev), q = [Math.cos(s.phi) * ce, Math.sin(s.phi) * ce, -se], r = [Math.sin(s.phi), -Math.cos(s.phi), 0], u = [Math.cos(s.phi) * se, Math.sin(s.phi) * se, ce], c = Math.sqrt(Math.max(0, 1 - s.a * s.a - s.b * s.b));
     const p = [0, 1, 2].map((i) => R * (-c * q[i] + s.a * r[i] + s.b * u[i]) - q[i] * gap); this.cue.position.copy(P(ball.x + p[0], ball.y + p[1], R + p[2] + lift)); this.cue.quaternion.setFromUnitVectors(new V3(0, 1, 0), P(-q[0], -q[1], -q[2]));
   }
-  showPaths(list, ghost) { // list: [{pts:[[x,y]..], c}]
+  showTarget(t) { // 목표 원 {x, y, r, c}
+    if (this.ring) { this.ring.geometry.dispose(); this.ring.material.dispose(); this.scene3(this.ring, 0); this.ring = null; } if (!t) return;
+    const m = this.ring = new THREE.Mesh(new THREE.RingGeometry(t.r - 0.007, t.r, 48), new THREE.MeshBasicMaterial({ color: t.c, transparent: true, opacity: 0.95, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.copy(P(t.x, t.y, 0.0018)); this.scene3(m, 1); }
+  scene3(m, on) { const s = this.paths.parent; on ? s.add(m) : s.remove(m); }
+  showPaths(list, ghost, w = 0.0032) { // list: [{pts:[[x,y]..], c}]
     for (const m of [...this.paths.children]) { m.geometry.dispose(); this.paths.remove(m); } this.ghost.visible = !!ghost; if (ghost) { this.ghost.scale.setScalar(this.T.R * 0.995); this.ghost.position.copy(P(ghost[0], ghost[1], this.T.R)); }
-    for (const { pts, c } of list) { const pos = [], w = 0.0032; for (let i = 0; i + 1 < pts.length; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], d = Math.hypot(x1 - x0, y1 - y0); if (d < 1e-6) continue; const nx = -(y1 - y0) / d * w, ny = (x1 - x0) / d * w, v = [P(x0 + nx, y0 + ny, 0.0015), P(x0 - nx, y0 - ny, 0.0015), P(x1 + nx, y1 + ny, 0.0015), P(x1 - nx, y1 - ny, 0.0015)]; for (const k of [0, 1, 2, 2, 1, 3]) pos.push(v[k].x, v[k].y, v[k].z); }
+    for (const { pts, c } of list) { const pos = []; for (let i = 0; i + 1 < pts.length; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], d = Math.hypot(x1 - x0, y1 - y0); if (d < 1e-6) continue; const nx = -(y1 - y0) / d * w, ny = (x1 - x0) / d * w, v = [P(x0 + nx, y0 + ny, 0.0015), P(x0 - nx, y0 - ny, 0.0015), P(x1 + nx, y1 + ny, 0.0015), P(x1 - nx, y1 - ny, 0.0015)]; for (const k of [0, 1, 2, 2, 1, 3]) pos.push(v[k].x, v[k].y, v[k].z); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); this.paths.add(new THREE.Mesh(g, this.pathM[c])); }
   }
   shopScene() { const s = this.shop = new THREE.Scene(); s.background = new THREE.Color('#120d0b'); s.environment = this.envMap; s.environmentIntensity = 0.9; const l = new THREE.DirectionalLight('#fff0dc', 2.6); l.position.set(1, 2, 3); s.add(l); this.shopCam = new THREE.PerspectiveCamera(30, 1, 0.01, 20); this.shopG = new THREE.Group(); s.add(this.shopG); }

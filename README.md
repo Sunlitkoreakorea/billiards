@@ -3,8 +3,8 @@
 브라우저에서 치는 3D 4구, 3쿠션, 포켓볼(8볼). https://sunlitkoreakorea.github.io/billiards/
 
 - 물리: 미끄러짐, 구름, 회전, 쿠션과 공 마찰을 실제 치수로 계산 (`physics.js`)
-- AI 3단계 대전, 코인, 큐 상점, 튜토리얼 19단계, 연습, 둘이 치기, 친구와 온라인(net.js, Firebase 익명 로그인과 Firestore. 규칙은 firestore.rules의 billiards 부분)
-- 테스트: `node --test test/*.test.js`, 쿠션과 AI 조정값: `node test/tune.mjs`, 포켓볼 AI끼리: `node test/pool-ai.mjs hard easy 10`
+- AI 3단계 대전, 코인, 큐 상점, 튜토리얼 19단계, 교실 10수업(값을 바꿔 보며 원리 배우기, `lab.js`), 연습, 둘이 치기, 친구와 온라인(net.js, Firebase 익명 로그인과 Firestore. 규칙은 firestore.rules의 billiards 부분)
+- 테스트: `node --test test/*.test.js`, 쿠션과 AI 조정값: `node test/tune.mjs`, 포켓볼 AI끼리: `node test/pool-ai.mjs hard easy 10`, 교실 숫자와 문제 난이도: `node test/lab.mjs`
 - 3D 표시는 [three.js](https://threejs.org) (MIT, `vendor/`)
 
 ## 소리
