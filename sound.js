@@ -1,8 +1,8 @@
 // 실제 녹음(sfx/sfx.wav, Freesound CC0)을 세기에 맞춰 틀고, 뒤에 카페 소리와 보사노바를 깐다
-import { SFX } from './sfx/sfx.js?v=3';
+import { SFX } from './sfx/sfx.js?v=8';
 export const SONGS = [['more-ice-please', 'more ice, please?', 'toveno'], ['bossa-antigua', 'Bossa Antigua', 'Kevin MacLeod'], ['bossabossa', 'BossaBossa', 'Kevin MacLeod'], ['modern-jazz-samba', 'Modern Jazz Samba', 'Kevin MacLeod']];
 let ac, out, buf, cafe, cafeG, song, songG, last = {}; export const snd = { on: true, music: true, song: Math.floor(Math.random() * SONGS.length), change: null };
-const url = (p) => new URL(p, import.meta.url).href, raw = fetch(url('./sfx/sfx.wav?v=3')).then((r) => r.arrayBuffer()).catch(() => null);
+const url = (p) => new URL(p, import.meta.url).href, raw = fetch(url('./sfx/sfx.wav?v=8')).then((r) => r.arrayBuffer()).catch(() => null);
 const track = (src, to) => { const a = new Audio(src); ac.createMediaElementSource(a).connect(to); return a; };
 export async function unlock() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); mix(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
@@ -23,6 +23,7 @@ function play(name, gain, rate = 1, cut = 20000) {
 }
 export const ball = (v) => play('ball', Math.min(1, v / 3), 1, Math.min(20000, 2500 + v * 5000)); // 약하게 닿으면 작고 둔하게
 export const rail = (v) => v > 0.12 && play('rail', Math.min(0.5, v * 0.15), 1, 1200 + v * 900);
+export const pocket = (v) => play('pocket', 0.35 + Math.min(0.5, v * 0.25));
 export const cue = (v, miss) => (miss ? play('miss', 0.7, 1.2) : play('cue', 0.12 + Math.min(1, v / 5) * 0.6, 1, 3000 + v * 2500));
 export const coin = () => play('coin', 0.5);
 export const state = () => ({ ctx: ac?.state, loaded: !!buf, tracks: ac && [song, ...cafe].map((a) => [a.src.split('/').pop(), a.paused, +a.currentTime.toFixed(1), +a.duration.toFixed(1), a.error?.code]), song, cafe });

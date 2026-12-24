@@ -1,5 +1,6 @@
 // 친구와 온라인 대전. 방 문서 하나(billiards/{코드})에 마지막 샷과 판 상태를 담고, 겨누는 모습은 live/{uid} 로 보낸다.
 // 친 사람이 계산한 공의 움직임을 그대로 보내므로 두 화면이 어긋나지 않는다.
+import { TABLES, advance, cloneBall } from './physics.js?v=8';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
 import { getAuth, signInAnonymously, connectAuthEmulator, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import { initializeFirestore, connectFirestoreEmulator, doc, setDoc, updateDoc, onSnapshot, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
@@ -16,9 +17,9 @@ export function errText(e) { const c = String(e?.code || e?.message || e); retur
 // 공 배열과 샷을 짧은 글자로
 const K = ['x', 'y', 'vx', 'vy', 'wx', 'wy', 'wz', 's', 'ax', 'ay', 'ux', 'uy'], r6 = (v) => +(+v).toPrecision(7);
 const packB = (bs) => bs.map((b) => K.map((k) => r6(b[k]))), unpackB = (a) => a.map((v) => { const b = { te: Infinity }; K.forEach((k, i) => (b[k] = v[i])); return b; });
-export const packShot = (by, shot, miss, o) => JSON.stringify({ by, shot, miss, dur: o.duration, f: o.frames.map((f) => [r6(f.t), packB(f.balls)]), e: o.events });
-export const unpackShot = (s) => { const d = JSON.parse(s), frames = d.f.map(([t, b]) => ({ t, balls: unpackB(b) })); return { by: d.by, shot: d.shot, miss: d.miss, out: { duration: d.dur, events: d.e, frames, balls: frames[frames.length - 1].balls } }; };
-export const packState = (s) => JSON.stringify({ balls: s.balls.map((b) => [r6(b.x), r6(b.y)]), score: s.score, inning: s.inning, first: s.first });
+export const packShot = (by, mode, shot, miss, o) => JSON.stringify({ by, mode, shot, miss, dur: o.duration, f: o.frames.map((f) => [r6(f.t), (f.ch || f.balls.map((_, i) => i)).map((i) => [i, f.balls[i].p ? 1 : 0, ...packB([f.balls[i]])[0]])]), e: o.events });
+export const unpackShot = (s) => { const d = JSON.parse(s), frames = []; for (const [t, ch] of d.f) { const last = frames[frames.length - 1], balls = last ? last.balls.map((b) => { const c = cloneBall(b); if (!c.p) advance(c, t - last.t, TABLES[d.mode]); return c; }) : []; for (const [i, p, ...v] of ch) { balls[i] = unpackB([v])[0]; if (p) balls[i].p = 1; } frames.push({ t, balls }); } return { by: d.by, shot: d.shot, miss: d.miss, out: { duration: d.dur, events: d.e, frames, balls: frames[frames.length - 1].balls } }; };
+export const packState = (s) => JSON.stringify({ balls: s.balls.map((b) => (b.p ? 0 : [r6(b.x), r6(b.y)])), score: s.score, inning: s.inning, first: s.first, grp: s.grp || null, brk: !!s.brk, hand: s.hand || '', win: s.win ?? -1 });
 
 export async function create({ mode, name, cue, turn, st }) {
   await signIn();

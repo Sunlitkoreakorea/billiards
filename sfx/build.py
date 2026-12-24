@@ -6,8 +6,9 @@ SR = 44100; src = pathlib.Path(sys.argv[1]); here = pathlib.Path(__file__).paren
 CUT = [('cue', 675330, 9.63, .16, 90), ('cue', 675330, 11.91, .16, 90), ('cue', 675330, 12.65, .16, 90), ('cue', 675330, 7.20, .14, 90),
        ('ball', 404519, .49, .14, 200), ('ball', 703529, 3.0, .05, 200), ('ball', 703529, 9.73, .05, 200), ('ball', 404519, 19.08, .10, 200),
        ('rail', 404519, 4.58, .062, 110), ('rail', 404519, 6.05, .075, 110), ('rail', 404519, 18.28, .075, 110), ('rail', 404519, 31.16, .075, 110),
+       ('pocket', 763601, 2.5, .5, 60), ('pocket', 763601, 3.75, .5, 60), ('pocket', 763601, 4.75, .5, 60), ('pocket', 441857, 0, .7, 60),
        ('miss', 675330, 15.05, .12, 200), ('coin', 17502, 0, 2.0, 200)]
-ENERGY = {'cue': .55, 'ball': .17, 'rail': .55, 'miss': .3, 'coin': 1.5}  # 이름마다 같은 에너지로 맞춘다(제곱의 합, ms)
+ENERGY = {'cue': .55, 'ball': .17, 'rail': .55, 'pocket': 1.6, 'miss': .3, 'coin': 1.5}  # 이름마다 같은 에너지로 맞춘다(제곱의 합, ms)
 def load(i):
     if i not in cache: cache[i] = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', str(src / f'{i}.mp3'), '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, np.float32)
     return cache[i]
@@ -17,7 +18,7 @@ def add(name, s):
     s = s * min(np.sqrt(ENERGY[name] / ((s ** 2).sum() / SR * 1000)), .97 / np.abs(s).max()); tab.setdefault(name, []).append([round(pos / SR, 5), round(len(s) / SR, 5)]); out.extend([s, np.zeros(SR // 50)]); pos += len(s) + SR // 50
 for name, i, t, d, hp in CUT:
     x = load(i)[max(0, int((t - .05) * SR)):int((t + d + .1) * SR)]; x = sosfilt(butter(2, hp, 'high', fs=SR, output='sos'), x); k = int(.05 * SR) if t > .05 else 0
-    w = np.abs(x[k:k + int(.06 * SR)]) if name != 'coin' else np.abs(x); on = k + int(np.argmax(w > .2 * w.max())); a = max(0, on - 40); s = x[a:a + int(d * SR)].copy()
+    w = np.abs(x[k:k + int(.06 * SR)]) if name not in ('coin', 'pocket') else np.abs(x); on = k + int(np.argmax(w > .2 * w.max())); a = max(0, on - 40); s = x[a:a + int(d * SR)].copy()
     n = min(40, len(s)); s[:n] *= np.linspace(0, 1, n); f = int(len(s) * .45); s[-f:] *= np.cos(np.linspace(0, np.pi / 2, f)) ** 2; add(name, s)
 y = np.concatenate(out)
 with wave.open(str(here / 'sfx.wav'), 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype('<i2').tobytes())

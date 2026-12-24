@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>당구</title><meta name="description" content="4구와 3쿠션 3D 당구"><meta name="theme-color" content="#120d0b">
+<title>당구</title><meta name="description" content="4구, 3쿠션, 포켓볼 3D 당구"><meta name="theme-color" content="#120d0b">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23b80f1c'/><circle cx='16' cy='11' r='4' fill='%23f3e9d6'/></svg>">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="style.css?v=5"></head>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="style.css?v=8"></head>
 <body><canvas id="c"></canvas>
 <section id="home" class="scr">
   <h1>당구</h1>
-  <div class="seg" id="mode"><button data-m="four">4구</button><button data-m="three">3쿠션</button></div>
+  <div class="seg" id="mode"><button data-m="four">4구</button><button data-m="three">3쿠션</button><button data-m="pool">포켓볼</button></div>
   <nav><button data-go="ai">AI 대전</button><button data-go="free">연습</button><button data-go="net">친구와 온라인</button><button data-go="duo">둘이 치기</button><button data-go="tut">튜토리얼</button><button data-go="shop">큐 상점</button></nav>
 </section>
 <section id="net" class="scr" hidden><h2>친구와 온라인</h2>
@@ -23,11 +23,11 @@
   <p id="say" hidden></p>
   <div id="ctl">
     <div id="tip"><div id="dial" role="slider" aria-label="당점" tabindex="0"><u></u><em></em><s></s></div><label>큐 세우기<input id="elev" type="range" min="0" max="70" value="0"></label></div>
-    <div id="mid"><button id="undo" hidden>되돌리기</button><button id="reset" hidden>처음 배치</button><button id="stand">위에서 보기</button></div>
+    <div id="mid"><button id="undo" hidden>되돌리기</button><button id="reset" hidden>처음 배치</button><button id="put" hidden>여기에 놓기</button><button id="stand">위에서 보기</button></div>
     <div id="power" role="slider" aria-label="큐 당기기" tabindex="0"><em></em><i></i></div>
   </div>
   <div id="toast" aria-live="polite"></div>
 </section>
 <section id="end" hidden><div><h2></h2><p class="num"></p><b class="num"></b><button id="again">다시</button><button id="quit">처음으로</button></div></section>
 <div id="snd"><span id="song"></span><a href="https://github.com/Sunlitkoreakorea/billiards#소리" target="_blank" rel="noopener">출처</a><button id="next">다음 곡</button><button id="music">음악 켬</button><button id="mute">소리 켬</button></div>
-<script type="module" src="main.js?v=7"></script></body></html>
+<script type="module" src="main.js?v=8"></script></body></html>

@@ -1,0 +1,7 @@
+// AI끼리 포켓볼을 끝까지: node test/pool-ai.mjs 수준A 수준B 판수
+import { TABLES, strike, simulate, cloneBall } from '../physics.js?v=8'; import { rack, judge8, tidy } from '../rules.js?v=8'; import { plan8 } from '../ai.js?v=8';
+const [, , A, B, N = 6] = process.argv, T = TABLES.pool, LV = [A, B], st0 = [0, 0].map(() => ({ shots: 0, pots: 0, fouls: 0, wins: 0, ms: 0, max: 0 })), why = {}; let len = 0;
+for (let g = 0; g < N; g++) { let b = rack(), s = { me: g % 2, grp: null, brk: true, hand: 'kitchen' }, n = 0;
+  for (; n < 250; n++) { const t0 = performance.now(), shot = plan8(b, s, LV[s.me]), ms = performance.now() - t0, z = st0[s.me]; if (shot.place) [b[0].x, b[0].y] = shot.place; const c = b.map(cloneBall); strike(c[0], shot, T); const o = simulate(c, T, { maxEvents: 3000 }), j = judge8(o.events, s, b); z.shots++; z.ms += ms; z.max = Math.max(z.max, ms); if (j.ok) z.pots++; if (j.foul) { z.fouls++; why[j.why] = (why[j.why] || 0) + 1; }
+    if (j.win >= 0) { st0[j.win].wins++; break; } tidy(c, j); b = c; s = { me: j.turn, grp: j.grp, brk: false, hand: j.hand }; } len += n + 1; }
+console.log(`${A} : ${B}`, 'shots/game', (len / N).toFixed(0)); st0.forEach((z, i) => console.log('  ', LV[i], 'wins', z.wins, 'pot%', (100 * z.pots / z.shots).toFixed(0), 'foul%', (100 * z.fouls / z.shots).toFixed(0), 'ms', (z.ms / z.shots).toFixed(0), 'max', z.max.toFixed(0))); console.log('  ', JSON.stringify(why));

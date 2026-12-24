@@ -1,4 +1,4 @@
-import { TABLES, makeBall, simulate, strike } from '../physics.js'; import { plan, run, LEVELS } from '../ai.js'; import { startLayout, judge } from '../rules.js';
+import { TABLES, makeBall, simulate, strike } from '../physics.js?v=8'; import { plan, run, LEVELS } from '../ai.js?v=8'; import { startLayout, judge } from '../rules.js?v=8';
 const T = TABLES.three;
 const track = (muC, eC, V, from, aim, a = 0.35) => { const t = { ...T, muC, eC }, off = 0.09; // 다이아몬드는 고무 뒤 9cm
   const start = [-T.L / 2 + (50 - from) / 10 * 0 + 0.0, -T.W / 2]; const d1 = [T.L / 2 - aim / 80 * T.L, T.W / 2 + off], s0 = [-T.L / 2 - (from === 50 ? off : 0), -T.W / 2 - off];

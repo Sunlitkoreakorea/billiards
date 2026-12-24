@@ -1,5 +1,5 @@
 // 규칙 튜토리얼 배치 찾기: 조준과 세기가 흔들려도 목표가 이뤄지는 배치. 사용: node test/layout.mjs
-import { TABLES, makeBall, minElev } from '../physics.js'; import { run } from '../ai.js'; import { judge } from '../rules.js';
+import { TABLES, makeBall, minElev } from '../physics.js?v=8'; import { run } from '../ai.js?v=8'; import { judge } from '../rules.js?v=8';
 const R2 = Math.random, find = (label, mode, N, goal, Vs, ab, tries) => { const T = TABLES[mode], res = [], t0 = Date.now();
   for (let k = 0; k < tries && Date.now() - t0 < 9000; k++) { const bs = []; while (bs.length < N) { const b = makeBall((R2() * 2 - 1) * (T.bx - .14), (R2() * 2 - 1) * (T.by - .14)); if (bs.every((o) => Math.hypot(o.x - b.x, o.y - b.y) > .15)) bs.push(b); }
     const d = Math.hypot(bs[2].x - bs[0].x, bs[2].y - bs[0].y); if (d < .3 || d > .75) continue; const th = Math.asin(2 * T.R / d), ph = Math.atan2(bs[2].y - bs[0].y, bs[2].x - bs[0].x);
