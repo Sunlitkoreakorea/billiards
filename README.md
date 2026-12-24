@@ -17,7 +17,7 @@
 | 공 | [404519](https://freesound.org/s/404519/), [703529](https://freesound.org/s/703529/) | JNi2, _StudentofSound_ |
 | 포켓 | [763601](https://freesound.org/s/763601/), [441857](https://freesound.org/s/441857/) | ChloePieterse, Yarmonics |
 | 쿠션 | [404519](https://freesound.org/s/404519/) | JNi2 |
-| 카페 소리 | [370973](https://freesound.org/s/370973/), [46310](https://freesound.org/s/46310/) | waweee, moxobna |
+| 카페 소리 | [774539](https://freesound.org/s/774539/), [732984](https://freesound.org/s/732984/), [562863](https://freesound.org/s/562863/), [233281](https://freesound.org/s/233281/), [190941](https://freesound.org/s/190941/) | thadzo, bittermelonheart, buzzatsea, JarredGibb, Hitrison |
 | 코인 | [17502](https://freesound.org/s/17502/) | Jace |
 
 ### 배경 음악

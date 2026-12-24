@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three.module.min.js';
 import { Stage, P } from './stage.js?v=10'; import { TABLES, makeBall, cloneBall, strike, simulate, advance, minElev } from './physics.js?v=8';
-import { MODES, startLayout, judge, judge8, tidy, free, kind, left } from './rules.js?v=8'; import { LEVELS, plan, plan8 } from './ai.js?v=8'; import { CUES, stat } from './cues.js'; import { STEPS, groupOf } from './tutorial.js?v=8'; import { POOL } from './textures.js?v=8'; import { LESSONS, RING, build, play, readout, quiz, modeOf } from './lab.js?v=11'; import * as SND from './sound.js?v=9';
+import { MODES, startLayout, judge, judge8, tidy, free, kind, left } from './rules.js?v=8'; import { LEVELS, plan, plan8 } from './ai.js?v=8'; import { CUES, stat } from './cues.js'; import { STEPS, groupOf } from './tutorial.js?v=8'; import { POOL } from './textures.js?v=8'; import { LESSONS, RING, build, play, readout, quiz, modeOf } from './lab.js?v=11'; import * as SND from './sound.js?v=10';
 const $ = (s) => document.querySelector(s), KEY = 'billiards/v1', V3 = THREE.Vector3, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const save = Object.assign({ coins: 0, owned: ['house'], cue: 'house', mode: 'four', tut: [], lab: [], sens: 1, quality: 'auto', guide: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
-if (!save.vol) { const on = save.sound !== false; save.vol = { music: on && save.music !== false ? 1 : 0, cafe: +on, sfx: +on }; } delete save.sound; delete save.music;
+if (!save.vol) { const on = save.sound !== false; save.vol = { music: on && save.music !== false ? 1 : 0, cafe: +on, sfx: +on }; } if (!save.cafe5) { save.vol.cafe *= 0.5; save.cafe5 = true; } delete save.sound; delete save.music;
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} $('#coins b').textContent = save.coins.toLocaleString(); };
 const myCue = () => CUES.find((c) => c.id === save.cue) || CUES[0], AICUE = { easy: 'maple', mid: 'rose', hard: 'ebony' };
 const stage = new Stage($('#c'));
