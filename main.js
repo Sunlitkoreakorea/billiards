@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { Stage, P } from './stage.js?v=9'; import { TABLES, makeBall, cloneBall, strike, simulate, advance, minElev } from './physics.js?v=8';
-import { MODES, startLayout, judge, judge8, tidy, free, kind, left } from './rules.js?v=8'; import { LEVELS, plan, plan8 } from './ai.js?v=8'; import { CUES, stat } from './cues.js'; import { STEPS, groupOf } from './tutorial.js?v=8'; import { POOL } from './textures.js?v=8'; import { LESSONS, RING, build, play, readout, quiz, modeOf } from './lab.js?v=10'; import * as SND from './sound.js?v=8';
+import { MODES, startLayout, judge, judge8, tidy, free, kind, left } from './rules.js?v=8'; import { LEVELS, plan, plan8 } from './ai.js?v=8'; import { CUES, stat } from './cues.js'; import { STEPS, groupOf } from './tutorial.js?v=8'; import { POOL } from './textures.js?v=8'; import { LESSONS, RING, build, play, readout, quiz, modeOf } from './lab.js?v=11'; import * as SND from './sound.js?v=8';
 const $ = (s) => document.querySelector(s), KEY = 'billiards/v1', V3 = THREE.Vector3, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const save = Object.assign({ coins: 0, owned: ['house'], cue: 'house', mode: 'four', tut: [], lab: [], sound: true, music: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} $('#coins b').textContent = save.coins.toLocaleString(); };

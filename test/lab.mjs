@@ -1,5 +1,5 @@
 // 교실 수업의 숫자와 문제 난이도: node test/lab.mjs
-import { LESSONS, build, play, readout, quiz, last } from '../lab.js?v=10';
+import { LESSONS, build, play, readout, quiz, last } from '../lab.js?v=11';
 for (const l of LESSONS) { console.log(`${l.id}  `, Array.from({ length: 11 }, (_, i) => { const s = build(l, i / 10); return readout(l, s, play(l, s))[1]; }).join(' | '));
   const w = [], runs = Array.from({ length: 3 }, (_, n) => n + 1), cache = {}; const at = (n) => (cache[n] ??= Array.from({ length: 201 }, (_, i) => play(l, build(l, i / 200, n)))); for (let k = 0; k < 40; k++) { const q = quiz(l); w.push(at(q.n).filter((o) => q.ok(o)).length / 2); } w.sort((a, b) => a - b); console.log('    맞는 폭(%) 최소', w[0], '중간', w[20], '최대', w[39], ' 움직이는 시간', Math.max(...at(0).map((o) => o.duration)).toFixed(1)); }
 const L = (id) => LESSONS.find((l) => l.id === id), v = (id, u) => { const s = build(L(id), u); return [s, play(L(id), s)]; };
