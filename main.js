@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three.module.min.js';
-import { Stage, P } from './stage.js?v=10'; import { TABLES, makeBall, cloneBall, strike, simulate, advance, minElev } from './physics.js?v=8';
-import { MODES, startLayout, judge, judge8, tidy, free, kind, left } from './rules.js?v=8'; import { LEVELS, plan, plan8 } from './ai.js?v=8'; import { CUES, stat } from './cues.js'; import { STEPS, groupOf } from './tutorial.js?v=8'; import { POOL } from './textures.js?v=8'; import { LESSONS, RING, build, play, readout, quiz, modeOf } from './lab.js?v=11'; import * as SND from './sound.js?v=10';
+import { Stage, P } from './stage.js?v=15'; import { TABLES, makeBall, cloneBall, strike, simulate, advance, minElev } from './physics.js?v=8';
+import { MODES, startLayout, judge, judge8, tidy, free, kind, left } from './rules.js?v=8'; import { LEVELS, plan, plan8 } from './ai.js?v=8'; import { CUES, stat } from './cues.js'; import { LOOKS, TABS } from './looks.js?v=15'; import { STEPS, groupOf } from './tutorial.js?v=8'; import { POOL } from './textures.js?v=15'; import { LESSONS, RING, build, play, readout, quiz, modeOf } from './lab.js?v=11'; import * as SND from './sound.js?v=10';
 const $ = (s) => document.querySelector(s), KEY = 'billiards/v1', V3 = THREE.Vector3, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const save = Object.assign({ coins: 0, owned: ['house'], cue: 'house', mode: 'four', tut: [], lab: [], sens: 1, quality: 'auto', guide: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
-if (!save.vol) { const on = save.sound !== false; save.vol = { music: on && save.music !== false ? 1 : 0, cafe: +on, sfx: +on }; } if (!save.cafe5) { save.vol.cafe *= 0.5; save.cafe5 = true; } delete save.sound; delete save.music;
+const save = Object.assign({ coins: 0, owned: ['house'], cue: 'house', mode: 'four', tut: [], lab: [], sens: 1, quality: 'auto', guide: true, have: [], look: {} }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+if (!save.vol) { const on = save.sound !== false; save.vol = { music: on && save.music !== false ? 1 : 0, cafe: +on, sfx: +on }; } if (!save.cafe5) { save.vol.cafe *= 0.5; save.cafe5 = true; } save.look = { ball: 'dots', cloth: 'basic', rail: 'basic', room: 'hall', ...save.look }; delete save.sound; delete save.music;
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} $('#coins b').textContent = save.coins.toLocaleString(); };
 const myCue = () => CUES.find((c) => c.id === save.cue) || CUES[0], AICUE = { easy: 'maple', mid: 'rose', hard: 'ebony' };
 const stage = new Stage($('#c'));
@@ -13,7 +13,7 @@ const vmax = () => cueSpec().vmax * (pool() ? 1.39 : 1), powerV = (p) => 0.2 + (
 
 // ---------- 화면 ----------
 function show(id) { S.screen = id; for (const k of ['home', 'net', 'pick', 'steps', 'shop', 'hud', 'set']) $('#' + k).hidden = k !== id; $('#end').hidden = true; document.body.classList.toggle('play', id === 'hud'); }
-function home() { netLeave(); S.kind = null; S.phase = 'idle'; S.play = null; job++; stage.showPaths([]); stage.showTarget(null); $('#lab').hidden = true; $('#hud').classList.remove('labs'); setMode(save.mode); show('home'); }
+function home() { netLeave(); S.kind = null; S.phase = 'idle'; S.play = null; job++; stage.showPaths([]); stage.showTarget(null); $('#lab').hidden = true; $('#hud').classList.remove('labs'); stage.side = false; stage.setSkin(save.look); setMode(save.mode); show('home'); }
 function setMode(m) { S.mode = save.mode = m; store(); for (const b of $('#mode').children) b.classList.toggle('on', b.dataset.m === m); stage.setTable(m); deal(startLayout(m, 0)); if (stage.cue) stage.cue.visible = false; }
 function deal(balls, colors = balls.map((_, i) => (pool() && i ? 100 + i : i))) { S.balls = balls; S.colors = colors; stage.setBalls(colors); stage.place(balls, true); }
 $('#mode').onclick = (e) => e.target.dataset.m && setMode(e.target.dataset.m);
@@ -36,12 +36,18 @@ $('#next').onclick = () => { if (!save.vol.music) save.vol.music = 0.7; SND.unlo
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && setting()) { setClose(); e.stopImmediatePropagation(); } }, true);
 
 // ---------- 상점 ----------
-let sel = 'house';
-function shop(id = save.cue) { sel = id; show('shop'); const c = CUES.find((c) => c.id === id); stage.shopCue(c);
-  $('#cueList').innerHTML = CUES.map((c) => `<button data-c="${c.id}" class="${c.id === id ? 'on' : ''}">${c.name}<small>${save.cue === c.id ? '사용 중' : save.owned.includes(c.id) ? '보유' : c.price.toLocaleString()}</small></button>`).join('');
-  const own = save.owned.includes(id), used = save.cue === id; $('#cueInfo').innerHTML = `<h3>${c.name}</h3><dl>${Object.entries(stat(c)).map(([k, v]) => `<dt>${k}</dt><dd><i style="width:${clamp(v, 0.05, 1) * 100}%"></i></dd>`).join('')}</dl><button class="cta" ${used || (!own && save.coins < c.price) ? 'disabled' : ''}>${used ? '사용 중' : own ? '이 큐 쓰기' : c.price.toLocaleString() + '코인에 사기'}</button>`;
-  $('#cueInfo .cta').onclick = () => { if (!save.owned.includes(id)) { if (save.coins < c.price) return; save.coins -= c.price; save.owned.push(id); SND.coin(); } save.cue = id; store(); shop(id); }; }
-$('#cueList').onclick = (e) => { const b = e.target.closest('button'); if (b) shop(b.dataset.c); };
+let tab = 'cue'; const have = (k, o) => !o.price || (k === 'cue' ? save.owned.includes(o.id) : save.have.includes(k + ':' + o.id)), worn = (k) => (k === 'cue' ? save.cue : save.look[k]);
+$('#tabs').innerHTML = Object.entries(TABS).map(([k, n]) => `<button data-t="${k}">${n}</button>`).join('');
+function shop(k = 'cue', id = worn(k)) { // 고른 물건을 바로 입혀 보여 주고, 나가면 쓰던 것으로 돌아간다
+  const list = k === 'cue' ? CUES : LOOKS[k], c = list.find((o) => o.id === id) || list[0], cue = k === 'cue', fresh = S.screen !== 'shop' || tab !== k; tab = k; show('shop'); $('#shop').classList.toggle('side', !cue); stage.side = !cue; if (fresh) S.snap = true;
+  if (cue) stage.shopCue(c); else { stage.setSkin({ ...save.look, [k]: c.id }); const n = T().R * 2.15; deal(pool() ? [[-n * 1.5, 0], [0, -n * 0.55], [0, n * 0.55], [n, -n * 1.1], [n, 0], [n, n * 1.1]].map((p) => makeBall(...p)) : [[0, -n * 0.62], [0, n * 0.62], [n * 0.95, 0]].map((p) => makeBall(...p)), pool() ? [0, 101, 111, 108, 103, 114] : undefined); }
+  for (const b of $('#tabs').children) b.classList.toggle('on', b.dataset.t === k);
+  $('#cueList').innerHTML = list.map((o) => `<button data-c="${o.id}" class="${o === c ? 'on' : ''}">${o.c || o.w ? `<i style="background:${o.c || o.w[0]}"></i>` : ''}${o.name}<small>${worn(k) === o.id ? '사용 중' : have(k, o) ? '보유' : o.price.toLocaleString()}</small></button>`).join('');
+  const own = have(k, c), used = worn(k) === c.id; $('#cueInfo').innerHTML = `<h3>${c.name}</h3>${cue ? `<dl>${Object.entries(stat(c)).map(([k, v]) => `<dt>${k}</dt><dd><i style="width:${clamp(v, 0.05, 1) * 100}%"></i></dd>`).join('')}</dl>` : ''}<button class="cta" ${used || (!own && save.coins < c.price) ? 'disabled' : ''}>${used ? '사용 중' : own ? '쓰기' : c.price.toLocaleString() + '코인에 사기'}</button>`;
+  $('#cueInfo .cta').onclick = () => { if (!have(k, c)) { if (save.coins < c.price) return; save.coins -= c.price; cue ? save.owned.push(c.id) : save.have.push(k + ':' + c.id); SND.coin(); } if (cue) save.cue = c.id; else save.look[k] = c.id; store(); shop(k, c.id); }; }
+$('#tabs').onclick = (e) => { if (e.target.dataset.t) { $('#cueList').scrollTop = 0; shop(e.target.dataset.t); } };
+$('#cueList').onclick = (e) => { const b = e.target.closest('button'); if (b) { const y = $('#cueList').scrollTop, z = $('#shop').scrollTop; shop(tab, b.dataset.c); $('#cueList').scrollTop = y; $('#shop').scrollTop = z; } };
+function shopCam() { const t = S.clock * 0.12, k = S.snap ? 1 : 0.06; S.snap = false; if (tab === 'ball') stage.moveCam(P(Math.cos(t * 1.6 + 2.6) * 0.4, Math.sin(t * 1.6 + 2.6) * 0.4, 0.2), P(0.02, 0, 0.02), k); else if (tab === 'room') stage.moveCam(P(Math.cos(t) * 1.9, Math.sin(t) * 1.4, 0.5), P(0, 0, 0.12), k); else if (tab === 'rail') { const a = Math.sin(t * 1.5) * 0.4 - 2.25; stage.moveCam(P(-T().L / 2 + Math.cos(a) * 1.05, -T().W / 2 + Math.sin(a) * 1.05, 0.5), P(-T().L / 2 + 0.12, -T().W / 2 + 0.08, -0.03), k); } else { const a = Math.sin(t * 1.5) * 0.35 - 2.3; stage.moveCam(P(-0.35 + Math.cos(a) * 1.35, -0.1 + Math.sin(a) * 1.15, 0.62), P(-0.25, -0.1, -0.02), k); } }
 
 // ---------- 경기 ----------
 function start(kind, level) {
@@ -166,7 +172,7 @@ function paths() { const tut = S.kind === 'tut', easy = S.kind === 'ai' && S.lev
 // ---------- 매 장면 ----------
 const ease = (x) => x * x * (3 - 2 * x); let roomT = 0;
 function step(dt) {
-  S.clock += dt; if (S.screen === 'shop') return;
+  S.clock += dt; if (S.screen === 'shop') return tab === 'cue' ? undefined : shopCam();
   if (S.screen !== 'hud') { roomT += dt * 0.05; const p = new V3(Math.cos(roomT + 0.7) * 1.9, 0.42, Math.sin(roomT + 0.7) * 1.35), l = new V3(-0.25, -0.02, 0); return stage.moveCam(p, l, S.snap || !S.init ? 1 : 1 - Math.exp(-3 * dt)), S.init = true, S.snap = false; }
   if (charge && canAim()) setPull(S.pull + dt / 1.5);
   if (S.phase === 'ai' && S.aiShot) { const A = S.aiShot, s = A.shot; A.t += dt; let d = s.phi - A.from; d = Math.atan2(Math.sin(d), Math.cos(d)); S.phi = A.from + d * ease(clamp(A.t / 1.1, 0, 1)); const k = clamp((A.t - 0.6) / 0.5, 0, 1); S.a = s.a * k; S.b = s.b * k; S.lift = s.elev * k; const w = A.t - 1.2; S.gap = 0.02 + (w > 0 ? (w < 1.4 ? 0.05 * (1 - Math.cos(w * 9)) : 0.03 + pullOf(s.V) * 0.22 * ease(clamp((w - 1.4) / 0.4, 0, 1))) : 0); if (w > 1.9) { S.aiShot = null; S.phi = s.phi; shoot(s); } }
@@ -187,6 +193,6 @@ function camera(dt) { const portrait = stage.aspect < 1, b = S.phase === 'roll' 
   else if (S.phase === 'roll') { const n = S.play.now?.[ci()] || b, c = Math.cos(phi), s = Math.sin(phi), q = S.lookAt ??= { x: n.x, y: n.y }; q.x += (n.x - q.x) * (1 - Math.exp(-2.2 * dt)); q.y += (n.y - q.y) * (1 - Math.exp(-2.2 * dt)); const D = portrait ? 1.5 : 1.2, hi = ease(clamp((S.shot.elev - 0.35) / 0.5, 0, 1)); pos = P(b.x - c * D * (1 - hi * 0.25), b.y - s * D * (1 - hi * 0.25), 0.68 + hi * 0.75); look = P(q.x * 0.6 + c * 0.25, q.y * 0.6 + s * 0.25, 0); k = 2.4; }
   else { S.lookAt = null; const pt = Math.max(S.pitch, Math.min(el + 0.15, 0.62)) + (S.phase === 'ai' ? 0.14 : 0), off = ease(clamp((el - 0.3) / 0.3, 0, 1)) * 0.5, D = portrait ? 1.0 : 0.82; const c = Math.cos(phi + off), s = Math.sin(phi + off); pos = P(b.x - c * D * Math.cos(pt), b.y - s * D * Math.cos(pt), 0.03 + D * Math.sin(pt)); look = P(b.x + Math.cos(phi) * 0.42, b.y + Math.sin(phi) * 0.42, 0.0); k = S.phase === 'ai' ? 5 : 16; }
   stage.moveCam(pos, look, S.snap ? 1 : 1 - Math.exp(-k * dt), up); S.snap = false; }
-let last = performance.now(); function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); stage.perf((now - last) / 1000); last = now; step(dt); stage.render(S.screen === 'shop', S.clock); requestAnimationFrame(loop); }
+let last = performance.now(); function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); stage.perf((now - last) / 1000); last = now; step(dt); stage.render(S.screen === 'shop' && tab === 'cue', S.clock); requestAnimationFrame(loop); }
 setUI(); store(); home(); if (/^[A-HJ-NP-Z2-9]{4}$/.test(Q.get('r') || '')) netOpen(Q.get('r')); requestAnimationFrame(loop);
-window.__b = { S, SND, save, stage, step, start, startStep, shoot, shotNow, powerV, setTip, shop, store, home, run: (s) => { for (let t = 0; t < s; t += 1 / 60) step(1 / 60); stage.render(S.screen === 'shop', S.clock); } };
+window.__b = { S, SND, save, stage, step, start, startStep, shoot, shotNow, powerV, setTip, shop, store, home, run: (s) => { for (let t = 0; t < s; t += 1 / 60) step(1 / 60); stage.render(S.screen === 'shop' && tab === 'cue', S.clock); } };

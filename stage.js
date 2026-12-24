@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { TABLES } from './physics.js?v=8'; import * as TX from './textures.js?v=8';
+import { TABLES } from './physics.js?v=8'; import * as TX from './textures.js?v=15'; import { lookOf } from './looks.js?v=15';
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0), Std = (o) => new THREE.MeshStandardMaterial(o);
 export const P = (x, y, z = 0) => new V3(x, z, -y); // 물리 좌표 → 화면 좌표
 const COLORS = [['#f4f0e4', '#c01f2a'], ['#f2b50f', '#b5202a'], ['#b80f1c', '#f3e9d6'], ['#b80f1c', '#f3e9d6']];
@@ -53,16 +53,16 @@ function vert(c) { const d = document.createElement('canvas'); d.width = c.heigh
 export class Stage {
   constructor(canvas) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.dpr = Math.min(devicePixelRatio || 1, 2); this.slow = 0; this.q = 'auto'; this.cam = new THREE.PerspectiveCamera(42, 1, 0.02, 40); this.pos = new V3(2, 1, 2); this.look = new V3(); this.up = new V3(0, 1, 0); this.tex = COLORS.map(([a, b]) => TX.ballTex(a, b));
+    this.dpr = Math.min(devicePixelRatio || 1, 2); this.slow = 0; this.q = 'auto'; this.cam = new THREE.PerspectiveCamera(42, 1, 0.02, 40); this.pos = new V3(2, 1, 2); this.look = new V3(); this.up = new V3(0, 1, 0); this.tex = {}; this.skin = { ball: 'dots', cloth: 'basic', rail: 'basic', room: 'hall' };
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#0b0807'); this.balls = []; this.env(); this.room(); this.shopScene(); this.resize(); addEventListener('resize', () => this.resize());
   }
-  env() { // 공에 비칠 조명과 방
+  env(photo, turn = 0) { // 공에 비칠 조명과 방
     const s = new THREE.Scene(), box = (w, h, d, x, y, z, c, k = 1) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); };
-    box(12, 7, 10, 0, 2, 0, '#2a1a12', 0.5); for (const x of [-1.1, 0, 1.1]) box(0.75, 0.03, 0.55, x, 1.5, 0, '#fff1d8', 26); box(5, 0.02, 3, 0, -0.35, 0, '#12406e', 0.9);
-    const pm = new THREE.PMREMGenerator(this.r); this.envMap = pm.fromScene(s, 0.012, 0.05, 30).texture; this.scene.environment = this.envMap; this.scene.environmentIntensity = 0.55;
+    if (photo) { const m = new THREE.Mesh(new THREE.SphereGeometry(9, 48, 24).scale(1, 1, -1), new THREE.MeshBasicMaterial({ map: photo })); m.rotation.y = turn; s.add(m); } else box(12, 7, 10, 0, 2, 0, '#2a1a12', 0.5); for (const x of [-1.1, 0, 1.1]) box(0.75, 0.03, 0.55, x, 1.5, 0, '#fff1d8', 26); box(5, 0.02, 3, 0, -0.35, 0, lookOf('cloth', this.skin.cloth).c || '#12406e', 0.9); this.envMap?.dispose();
+    const pm = new THREE.PMREMGenerator(this.r); this.envMap = pm.fromScene(s, 0.012, 0.05, 30).texture; pm.dispose(); this.scene.environment = this.envMap; if (this.shop) this.shop.environment = this.envMap; this.scene.environmentIntensity = 0.55;
   }
   room() {
-    const S = this.scene, add = (m, x, y, z) => { m.position.set(x, y, z); S.add(m); return m; }, F = -0.8;
+    const S = this.scene, hall = this.hall = new THREE.Group(), add = (m, x, y, z) => { m.position.set(x, y, z); hall.add(m); return m; }, F = -0.8; S.add(hall);
     const fl = add(new THREE.Mesh(new THREE.PlaneGeometry(12, 10), Std({ map: TX.tex(TX.wood('#4a2d1c', '#1c0d06', 1024, 512, 200), 5, 6), color: '#7a7068', roughness: 0.55 })), 0, F, 0); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true;
     const wt = TX.wall(); for (const [w, x, z, ry] of [[12, 0, -5, 0], [12, 0, 5, Math.PI], [10, -6, 0, Math.PI / 2], [10, 6, 0, -Math.PI / 2]]) { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(w, 3.4), new THREE.MeshBasicMaterial({ map: wt, color: '#d6c6ba' })), x, F + 1.7, z); m.rotation.y = ry; }
     const ceil = add(new THREE.Mesh(new THREE.PlaneGeometry(12, 10), new THREE.MeshBasicMaterial({ color: '#0c0908' })), 0, F + 3.4, 0); ceil.rotation.x = Math.PI / 2;
@@ -70,29 +70,40 @@ export class Stage {
     const wd = Std({ color: '#4a2817', roughness: 0.5, emissive: '#1c0e07' }), lampM = new THREE.MeshBasicMaterial({ color: '#ffe6bd' });
     for (const [x, z] of [[-3.1, -3.5], [2.2, -3.5], [-2.2, 3.5], [3.1, 3.5]]) { add(new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.16, 1.55), wd), x, -0.06, z); add(new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.01, 1.2), new THREE.MeshBasicMaterial({ color: '#0e3f63' })), x, 0.03, z); add(new THREE.Mesh(new THREE.BoxGeometry(2, 0.6, 0.9), wd), x, -0.45, z); add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 0.3), lampM), x, 1.45, z); }
     // 조명
-    this.lamp = new THREE.Group(); for (const x of [-0.75, 0, 0.75]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.05, 0.5), Std({ color: '#15110f', roughness: 0.4 })), e = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.46), new THREE.MeshBasicMaterial({ color: '#fff4e0' })); h.position.set(x, 1.4, 0); e.position.set(x, 1.373, 0); e.rotation.x = Math.PI / 2; this.lamp.add(h, e); } S.add(this.lamp);
+    this.lamp = new THREE.Group(); for (const x of [-0.75, 0, 0.75]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.05, 0.5), Std({ color: '#15110f', roughness: 0.4 })), e = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.46), new THREE.MeshBasicMaterial({ color: '#fff4e0' })); h.position.set(x, 1.4, 0); e.position.set(x, 1.373, 0); e.rotation.x = Math.PI / 2; this.lamp.add(h, e); } hall.add(this.lamp);
     for (const x of [-0.72, 0.72]) { const l = new THREE.SpotLight('#fff0d9', 3.6, 6, 1.15, 0.7, 1.6); l.position.set(x, 1.7, 0); l.target.position.set(x * 0.9, 0, 0); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.camera.near = 0.4; l.shadow.camera.far = 3.2; l.shadow.radius = 5; l.shadow.bias = -0.0004; l.shadow.normalBias = 0.004; S.add(l, l.target); }
     S.add(new THREE.HemisphereLight('#ffe9cf', '#5a7a80', 0.75));
     this.paths = new THREE.Group(); S.add(this.paths); this.pathM = ['#ffffff', '#ff8d80', '#ffe08a', '#ffd21f', '#ffffff'].map((c, i) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: i === 4 ? 0.22 : 0.75, depthWrite: false, side: THREE.DoubleSide }));
     this.ghost = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0.28, depthWrite: false })); this.ghost.visible = false; S.add(this.ghost);
   }
+  // 사진을 땅이 있는 공간으로 편다: 눈높이보다 아래쪽은 바닥에 눕힌다
+  async setRoom(id) {
+    if (this.roomId === id) return; this.roomId = id; const r = lookOf('room', id); if (!r.eye) { this.dropRoom(); this.hall.visible = true; this.env(); return; }
+    let t; try { t = await new THREE.TextureLoader().loadAsync(new URL(`./room/${id}.jpg`, import.meta.url).href); } catch { if (this.roomId === id) this.roomId = null; return; } if (this.roomId !== id) return t.dispose();
+    this.dropRoom(); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const R = 14, h = r.eye, g = new THREE.SphereGeometry(R, 160, 80).scale(1, 1, -1), p = g.attributes.position, v = new V3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (v.y < 0) { const y1 = -h * 1.5, f = v.y < y1 ? -h / v.y : 1 - v.y * v.y / (3 * y1 * y1); v.multiplyScalar(f); p.setXYZ(i, v.x, v.y, v.z); } }
+    const m = this.photo = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, toneMapped: false, depthWrite: false })); m.renderOrder = -2; m.position.y = h - 0.8; m.rotation.y = r.turn || 0;
+    const T = TABLES.three, s = new THREE.Mesh(new THREE.PlaneGeometry(T.L * 1.9, T.W * 2.3), new THREE.MeshBasicMaterial({ map: this.blobT ??= TX.blob(), transparent: true, opacity: 0.9, depthWrite: false })); s.rotation.x = -Math.PI / 2; s.position.y = -0.795; s.renderOrder = -1; m.userData.s = s; this.scene.add(m, s); this.hall.visible = false; this.env(t, r.turn || 0);
+  }
+  dropRoom() { const m = this.photo; if (!m) return; this.photo = null; this.scene.remove(m, m.userData.s); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); m.userData.s.geometry.dispose(); m.userData.s.material.dispose(); }
+  setSkin(k) { const o = this.skin; this.skin = { ...k }; if (o.ball !== k.ball) { for (const c in this.tex) this.tex[c].dispose(); this.tex = {}; } this.setRoom(k.room); if (o.cloth !== k.cloth || o.rail !== k.rail) { const m = this.mode; this.mode = null; if (m) this.setTable(m); } }
   setTable(mode) {
-    if (this.mode === mode) return; this.mode = mode; if (this.table) { this.scene.remove(this.table); this.table.traverse((o) => { o.geometry?.dispose(); }); }
-    const T = this.T = TABLES[mode], g = this.table = new THREE.Group(), { L, W, railH: H } = T, col = mode === 'four' ? '#04804a' : mode === 'pool' ? '#0a6f78' : '#0560b4', pool = mode === 'pool';
+    if (this.mode === mode) return; this.mode = mode; if (this.table) { this.scene.remove(this.table); this.table.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); }
+    const T = this.T = TABLES[mode], g = this.table = new THREE.Group(), { L, W, railH: H } = T, rl = lookOf('rail', this.skin.rail), col = lookOf('cloth', this.skin.cloth).c || (mode === 'four' ? '#04804a' : mode === 'pool' ? '#0a6f78' : '#0560b4'), pool = mode === 'pool';
     const ct = TX.cloth(col); ct.repeat.set(L * 7, W * 7); const cm = new THREE.MeshPhysicalMaterial({ map: ct, color: '#8c8c8c', specularIntensity: 0.15, roughness: 1, sheen: 0.08, sheenRoughness: 0.5, sheenColor: new THREE.Color(col), envMapIntensity: 0.35 });
     if (!pool) { const bed = new THREE.Mesh(new THREE.PlaneGeometry(L + 0.08, W + 0.08), cm); bed.rotation.x = -Math.PI / 2; bed.receiveShadow = true; g.add(bed); }
     const c2 = ct.clone(); c2.repeat.set(7, 1.75); const cm2 = cm.clone(); cm2.map = c2; cm2.emissive = new THREE.Color(col); cm2.emissiveIntensity = 0.16; if (!pool) g.add(frame([[0.02, 0], [0.012, H - 0.012], [0, H - 0.002], [0.003, H + 0.001], [0.05, H + 0.003]], L, W, cm2));
-    const wm = new THREE.MeshPhysicalMaterial({ map: TX.tex(TX.wood('#5b2c18', '#1f0a04'), 0.8, 1.6), roughness: 0.33, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+    const wm = new THREE.MeshPhysicalMaterial(rl.w ? { map: TX.tex(TX.wood(...rl.w), 0.8, 1.6), roughness: 0.33, clearcoat: 0.6, clearcoatRoughness: 0.15 } : { color: rl.c, roughness: rl.rough, metalness: rl.metal || 0, clearcoat: rl.metal ? 0 : 0.8, clearcoatRoughness: 0.1, envMapIntensity: rl.metal ? 1.6 : 1 });
     if (pool) poolTable(g, T, ct, cm, cm2, wm); else g.add(frame([[0.05, H - 0.004], [0.052, H + 0.004], [0.15, H + 0.004], [0.16, H - 0.001], [0.166, H - 0.014], [0.166, -0.07], [0.13, -0.1], [0.05, -0.19], [0.0, -0.19]], L, W, wm));
     const base = new THREE.Mesh(new THREE.BoxGeometry(L - 0.5, 0.45, W - 0.35), wm); base.position.y = -0.4; base.castShadow = true; g.add(base); for (const x of [-1, 1]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, W - 0.15), wm); f.position.set(x * (L / 2 - 0.5), -0.7, 0); g.add(f); }
-    const dg = new THREE.CircleGeometry(0.0055, 20), dm = Std({ color: '#f3ead6', roughness: 0.3 }), dot = (x, y) => { const m = new THREE.Mesh(dg, dm); m.rotation.x = -Math.PI / 2; m.position.copy(P(x, y, H + 0.0046)); g.add(m); };
+    const dg = new THREE.CircleGeometry(0.0055, 20), dm = Std({ color: rl.c ? '#1a1512' : '#f3ead6', roughness: 0.3 }), dot = (x, y) => { const m = new THREE.Mesh(dg, dm); m.rotation.x = -Math.PI / 2; m.position.copy(P(x, y, H + 0.0046)); g.add(m); };
     for (let i = 0; i <= 8; i++) if (!pool || i % 4) for (const s of [-1, 1]) dot(-L / 2 + i * L / 8, s * (W / 2 + 0.09)); for (let i = 0; i <= 4; i++) if (!pool || i % 4) for (const s of [-1, 1]) dot(s * (L / 2 + 0.09), -W / 2 + i * W / 4);
     this.scene.add(g); this.setBalls([]);
   }
   setBalls(colors) {
-    for (const b of this.balls) { this.scene.remove(b.m, b.s); b.m.geometry.dispose(); } const R = this.T.R; this.blobT ??= TX.blob();
-    this.balls = colors.map((c) => { const m = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 40), new THREE.MeshPhysicalMaterial({ map: this.tex[c] ??= TX.numTex(c - 100), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1 })); m.castShadow = true; m.quaternion.setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, 0));
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.5, R * 2.5), new THREE.MeshBasicMaterial({ map: this.blobT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); s.rotation.x = -Math.PI / 2; this.scene.add(m, s); return { m, s }; });
+    for (const b of this.balls) { this.scene.remove(b.m, b.s); b.m.geometry.dispose(); b.m.material.dispose(); } const R = this.T.R; this.blobT ??= TX.blob();
+    const st = this.skin.ball; this.balls = colors.map((c) => { const map = this.tex[c] ??= c < 100 ? TX.ballTex(...COLORS[c], st) : TX.numTex(c - 100, st), m = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 40), new THREE.MeshPhysicalMaterial({ map, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1, ...(st === 'metal' ? { metalness: 0.7, roughness: 0.24, envMapIntensity: 3.2, clearcoat: 0.4, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.12 } : st === 'neon' ? { emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 1.1 } : {}) })); m.castShadow = true; m.quaternion.setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, 0));
+      const neon = st === 'neon', col = c < 100 ? COLORS[c][0] : TX.POOL[c > 108 ? c - 108 : c - 100], s = new THREE.Mesh(new THREE.PlaneGeometry(R * (neon ? 9 : 2.5), R * (neon ? 9 : 2.5)), new THREE.MeshBasicMaterial({ ...(neon ? { map: this.glowT ??= TX.glow(), color: c === 108 ? '#5a5a78' : col, blending: THREE.AdditiveBlending, opacity: 0.5 } : { map: this.blobT }), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); s.rotation.x = -Math.PI / 2; this.scene.add(m, s); return { m, s }; });
   }
   place(bs, now) { bs.forEach((b, i) => { const o = this.balls[i]; if (b.p) { // 빠진 공은 구멍으로 떨어뜨리고 감춘다
       o.s.visible = false; o.z = now || o.z === undefined ? -1 : o.z - 0.004 + o.z * 0.12; if (o.z < -0.1) o.m.visible = false; else { o.m.position.lerp(P(b.x, b.y, this.T.R + o.z), 0.35); o.m.position.y = this.T.R + o.z; } return; }
@@ -125,6 +136,6 @@ export class Stage {
   perf(dt) { if (this.q !== 'auto' || document.hidden || dt > 0.2) return; this.slow = this.slow * 0.97 + dt * 0.03; if (this.slow > 0.026 && this.dpr > 0.8) { this.dpr = Math.max(0.75, this.dpr * 0.82); this.slow = 0.014; this.resize(); } }
   render(shop, t) {
     if (shop) { const p = this.aspect < 1, c = this.shopCam; c.aspect = this.aspect; c.position.set(0, 0, p ? 2.7 : 2.5); const w = innerWidth, h = innerHeight; if (p) c.setViewOffset(w, h, 0, -h * 0.085, w, h); else c.setViewOffset(w, h, -w * 0.19, h * 0.1, w, h); c.updateProjectionMatrix(); this.shopHold.rotation.y = t * 0.6; this.shopG.rotation.z = p ? -1.15 : -1.05; this.shopG.scale.setScalar(p ? 0.42 : 0.8); this.r.render(this.shop, c); return; }
-    this.lamp.visible = this.cam.position.y < 1.05; this.r.render(this.scene, this.cam);
+    this.lamp.visible = this.cam.position.y < 1.05; if (this.side) { const w = innerWidth, h = innerHeight; if (this.aspect < 1) this.cam.setViewOffset(w, h, 0, -h * 0.17, w, h); else this.cam.setViewOffset(w, h, -w * 0.17, 0, w, h); } else if (this.cam.view?.enabled) this.cam.clearViewOffset(); this.r.render(this.scene, this.cam);
   }
 }

@@ -15,23 +15,32 @@ export function wood(base, dark, w = 1024, h = 256, dens = 150) {
   g.globalAlpha = 1; return c;
 }
 // 공: 회전이 눈에 보이도록 점을 찍는다
-export function ballTex(base, dot) {
+const NOI = (() => { const n = Array.from({ length: 4096 }, () => rnd()), at = (x, y, z) => n[((x * 73 + y * 179 + z * 283) % 4096 + 4096) % 4096], f = (t) => t * t * (3 - 2 * t); return (x, y, z) => { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), a = f(x - X), b = f(y - Y), c = f(z - Z); let r = 0; for (let i = 0; i < 8; i++) { const p = i & 1, q = i >> 1 & 1, s = i >> 2; r += at(X + p, Y + q, Z + s) * (p ? a : 1 - a) * (q ? b : 1 - b) * (s ? c : 1 - c); } return r; }; })();
+const vein = (x, y, z) => { let s = 0, k = 1, q = 2.2; for (let i = 0; i < 4; i++) { s += Math.abs(NOI(x * q + 9, y * q + 5, z * q + 2) - 0.5) * k; k *= 0.55; q *= 2.1; } return s; }; // 0 에 가까운 곳이 결
+export function ballTex(base, dot, style = 'dots') {
+  if (style === 'metal') return ballTex(base, dot, 'band');
   const W = 1024, H = 512, [c, g] = cv(W, H), d = g.createImageData(W, H), a = new THREE.Color(base), b = new THREE.Color(dot), q = 0.62, dirs = [];
   for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) dirs.push(new THREE.Vector3(x, y, z).normalize());
   a.convertLinearToSRGB(); b.convertLinearToSRGB();
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const th = (j + 0.5) / H * Math.PI, ph = (i + 0.5) / W * 2 * Math.PI, x = -Math.cos(ph) * Math.sin(th), y = Math.cos(th), z = Math.sin(ph) * Math.sin(th);
-    let m = -1; for (const v of dirs) m = Math.max(m, v.x * x + v.y * y + v.z * z); const ang = Math.acos(Math.min(1, m)), k = Math.max(0, Math.min(1, (0.2 - ang) / 0.012 * q + 0.5)), o = (j * W + i) * 4;
+    let k = 0; const cut = (v) => Math.max(0, Math.min(1, v / 0.012 * q + 0.5));
+    if (style === 'band' || style === 'neon') k = Math.max(cut(0.055 - Math.abs(Math.asin(x) - 0.32)), cut(0.055 - Math.abs(Math.asin(x) + 0.32)), cut(0.13 - Math.acos(Math.min(1, Math.abs(x)))));
+    else if (style === 'marble') { const w = vein(x, y, z); k = Math.max(0, 1 - w / 0.34) ** 1.3; }
+    else if (style !== 'plain') { let m = -1, u = null; for (const v of dirs) { const c = v.x * x + v.y * y + v.z * z; if (c > m) { m = c; u = v; } } const ang = Math.acos(Math.min(1, m)); if (style === 'star') { if (ang < 0.36) { const e = Math.hypot(u.x, u.z), ax = -u.z / e, az = u.x / e, bx = u.y * az, by = u.z * ax - u.x * az, bz = -u.y * ax, t = Math.atan2(x * ax + z * az, x * bx + y * by + z * bz), s = Math.abs(((t / (Math.PI * 2 / 5)) % 1 + 1.5) % 1 - 0.5) * 2, h = (1 - s) * Math.PI / 5; k = cut((0.31 * Math.sin(Math.PI / 10) / Math.sin(Math.PI - Math.PI / 10 - h) * 1.0 - ang)); } } else k = cut(0.2 - ang); }
+    const o = (j * W + i) * 4;
     d.data[o] = 255 * (a.r + (b.r - a.r) * k); d.data[o + 1] = 255 * (a.g + (b.g - a.g) * k); d.data[o + 2] = 255 * (a.b + (b.b - a.b) * k); d.data[o + 3] = 255; }
   g.putImageData(d, 0, 0); return tex(c);
 }
 // 포켓볼 공: 1~7 색공, 8 검은 공, 9~15 띠공. 번호는 양쪽에 하나씩
 export const POOL = ['', '#e9b10e', '#123f9c', '#c4161c', '#4b2383', '#e8661a', '#0d6b3c', '#7a1420', '#101012'];
-export function numTex(n) {
-  const W = 1024, H = 512, [c, g] = cv(W, H), col = POOL[n > 8 ? n - 8 : n], ivory = '#f6f1e3', px = W / (2 * Math.PI); g.fillStyle = n > 8 ? ivory : col; g.fillRect(0, 0, W, H);
+export function numTex(n, style = 'dots') {
+  const W = 1024, H = 512, [c, g] = cv(W, H), col = POOL[n > 8 ? n - 8 : n], ivory = style === 'neon' ? '#ffffff' : '#f6f1e3', px = W / (2 * Math.PI); g.fillStyle = n > 8 ? ivory : col; g.fillRect(0, 0, W, H);
   if (n > 8) { g.fillStyle = col; g.fillRect(0, H / 2 - 0.56 * px, W, 1.12 * px); }
-  for (const x of [W / 4, W * 3 / 4]) { g.fillStyle = ivory; g.beginPath(); g.arc(x, H / 2, 0.37 * px, 0, 7); g.fill(); g.fillStyle = '#15120f'; g.font = `700 ${n > 9 ? 62 : 74}px Pretendard Variable, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, x, H / 2 + 4); if (n === 6 || n === 9) g.fillRect(x - 17, H / 2 + 34, 34, 5); }
+  if (style === 'marble') { const d = g.getImageData(0, 0, W, H), p = d.data; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const th = (j + 0.5) / H * Math.PI, ph = (i + 0.5) / W * 2 * Math.PI, k = Math.max(0, 1 - vein(-Math.cos(ph) * Math.sin(th) + n, Math.cos(th), Math.sin(ph) * Math.sin(th)) / 0.34) ** 1.3 * 0.8, o = (j * W + i) * 4, t = p[o] + p[o + 1] + p[o + 2] > 600 ? 120 : 235; for (let c = 0; c < 3; c++) p[o + c] += (t - p[o + c]) * k; } g.putImageData(d, 0, 0); }
+  for (const x of [W / 4, W * 3 / 4]) { g.fillStyle = ivory; g.beginPath(); if (style === 'star') for (let i = 0; i < 10; i++) g.lineTo(x + Math.sin(i * Math.PI / 5) * px * (i % 2 ? 0.34 : 0.56), H / 2 - Math.cos(i * Math.PI / 5) * px * (i % 2 ? 0.34 : 0.56)); else g.arc(x, H / 2, 0.37 * px, 0, 7); g.fill(); if (style === 'band' || style === 'metal') { g.lineWidth = 9; g.strokeStyle = ivory; g.beginPath(); g.arc(x, H / 2, 0.47 * px, 0, 7); g.stroke(); } g.fillStyle = '#15120f'; g.font = `700 ${n > 9 ? 62 : 74}px Pretendard Variable, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, x, H / 2 + 4); if (n === 6 || n === 9) g.fillRect(x - 17, H / 2 + 34, 34, 5); }
   return tex(c);
 }
+export function glow() { const [c, g] = cv(128, 128), r = g.createRadialGradient(64, 64, 4, 64, 64, 63); r.addColorStop(0, '#fff'); r.addColorStop(0.3, '#999'); r.addColorStop(0.6, '#2c2c2c'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return tex(c); }
 export function blob() { const [c, g] = cv(128, 128), r = g.createRadialGradient(64, 64, 2, 64, 64, 62); r.addColorStop(0, 'rgba(0,0,0,.85)'); r.addColorStop(0.35, 'rgba(0,0,0,.45)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return tex(c); }
 export function wall() { // 아래는 나무 판, 위는 벽등이 번진 벽
   const [c, g] = cv(1024, 512); g.fillStyle = '#3a2c24'; g.fillRect(0, 0, 1024, 512);
