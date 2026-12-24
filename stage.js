@@ -53,7 +53,7 @@ function vert(c) { const d = document.createElement('canvas'); d.width = c.heigh
 export class Stage {
   constructor(canvas) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.dpr = Math.min(devicePixelRatio || 1, 2); this.slow = 0; this.cam = new THREE.PerspectiveCamera(42, 1, 0.02, 40); this.pos = new V3(2, 1, 2); this.look = new V3(); this.up = new V3(0, 1, 0); this.tex = COLORS.map(([a, b]) => TX.ballTex(a, b));
+    this.dpr = Math.min(devicePixelRatio || 1, 2); this.slow = 0; this.q = 'auto'; this.cam = new THREE.PerspectiveCamera(42, 1, 0.02, 40); this.pos = new V3(2, 1, 2); this.look = new V3(); this.up = new V3(0, 1, 0); this.tex = COLORS.map(([a, b]) => TX.ballTex(a, b));
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#0b0807'); this.balls = []; this.env(); this.room(); this.shopScene(); this.resize(); addEventListener('resize', () => this.resize());
   }
   env() { // 공에 비칠 조명과 방
@@ -121,7 +121,8 @@ export class Stage {
     const wide = this.aspect >= 1, L = this.T.L + 0.4, W = this.T.W + 0.4, t = Math.tan(this.cam.fov * Math.PI / 360), h = wide ? Math.max(W / 2 / t, L / 2 / t / this.aspect) : Math.max(L / 2 / t, W / 2 / t / this.aspect);
     const s = (wide ? Math.sin(phi) : Math.cos(phi)) < 0 ? -1 : 1; return { h: h * 1.1, up: wide ? P(0, s) : P(s, 0) };
   }
-  perf(dt) { if (document.hidden || dt > 0.2) return; this.slow = this.slow * 0.97 + dt * 0.03; if (this.slow > 0.026 && this.dpr > 0.8) { this.dpr = Math.max(0.75, this.dpr * 0.82); this.slow = 0.014; this.resize(); } }
+  setQuality(q) { if (q === this.q) return; const n = q === 'low' ? 1024 : 2048, r = devicePixelRatio || 1; this.q = q; this.slow = 0; this.dpr = q === 'low' ? Math.max(0.75, r * 0.5) : Math.min(r, 2); this.r.shadowMap.needsUpdate = true; this.scene.traverse((l) => { if (l.isSpotLight && l.castShadow) { l.shadow.mapSize.set(n, n); l.shadow.map?.dispose(); l.shadow.map = null; } }); this.resize(); }
+  perf(dt) { if (this.q !== 'auto' || document.hidden || dt > 0.2) return; this.slow = this.slow * 0.97 + dt * 0.03; if (this.slow > 0.026 && this.dpr > 0.8) { this.dpr = Math.max(0.75, this.dpr * 0.82); this.slow = 0.014; this.resize(); } }
   render(shop, t) {
     if (shop) { const p = this.aspect < 1, c = this.shopCam; c.aspect = this.aspect; c.position.set(0, 0, p ? 2.7 : 2.5); const w = innerWidth, h = innerHeight; if (p) c.setViewOffset(w, h, 0, -h * 0.085, w, h); else c.setViewOffset(w, h, -w * 0.19, h * 0.1, w, h); c.updateProjectionMatrix(); this.shopHold.rotation.y = t * 0.6; this.shopG.rotation.z = p ? -1.15 : -1.05; this.shopG.scale.setScalar(p ? 0.42 : 0.8); this.r.render(this.shop, c); return; }
     this.lamp.visible = this.cam.position.y < 1.05; this.r.render(this.scene, this.cam);
