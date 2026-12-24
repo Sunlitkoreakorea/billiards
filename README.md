@@ -16,7 +16,10 @@
 | 큐, 삑사리 | [675330](https://freesound.org/s/675330/) | craigsmith |
 | 공 | [404519](https://freesound.org/s/404519/), [703529](https://freesound.org/s/703529/) | JNi2, _StudentofSound_ |
 | 쿠션 | [404519](https://freesound.org/s/404519/) | JNi2 |
-| 당구장 소리 | [68218](https://freesound.org/s/68218/) | damien bazin |
+| 카페 소리 | [370973](https://freesound.org/s/370973/), [46310](https://freesound.org/s/46310/) | waweee, moxobna |
 | 코인 | [17502](https://freesound.org/s/17502/) | Jace |
 
-배경 음악: [more ice, please?](https://toveno-tea.itch.io/more-ice-please) (toveno, CC0). 곡을 되팔거나 자기 곡이라고 하지 말아 달라는 작곡가의 부탁이 있다.
+### 배경 음악
+
+- [more ice, please?](https://toveno-tea.itch.io/more-ice-please), toveno, CC0. 곡을 되팔거나 자기 곡이라고 하지 말아 달라는 작곡가의 부탁이 있다.
+- "Bossa Antigua", "BossaBossa", "Modern Jazz Samba", Kevin MacLeod ([incompetech.com](https://incompetech.com)). [Creative Commons 저작자표시 4.0](https://creativecommons.org/licenses/by/4.0/). 음량을 맞추고 끝의 빈 부분을 잘랐다.

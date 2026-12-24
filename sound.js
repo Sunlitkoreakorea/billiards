@@ -1,17 +1,20 @@
-// 실제 녹음(sfx/sfx.wav, Freesound CC0)을 세기에 맞춰 틀고, 뒤에 당구장 소리와 보사노바를 깐다
+// 실제 녹음(sfx/sfx.wav, Freesound CC0)을 세기에 맞춰 틀고, 뒤에 카페 소리와 보사노바를 깐다
 import { SFX } from './sfx/sfx.js?v=3';
-let ac, out, buf, hall, song, songG, last = {}; export const snd = { on: true, music: true };
-const file = (p) => fetch(new URL(p, import.meta.url)).then((r) => r.arrayBuffer()).catch(() => null), raw = file('./sfx/sfx.wav?v=3'), HALL = 26;
+export const SONGS = [['more-ice-please', 'more ice, please?', 'toveno'], ['bossa-antigua', 'Bossa Antigua', 'Kevin MacLeod'], ['bossabossa', 'BossaBossa', 'Kevin MacLeod'], ['modern-jazz-samba', 'Modern Jazz Samba', 'Kevin MacLeod']];
+let ac, out, buf, cafe, cafeG, song, songG, last = {}; export const snd = { on: true, music: true, song: Math.floor(Math.random() * SONGS.length), change: null };
+const url = (p) => new URL(p, import.meta.url).href, raw = fetch(url('./sfx/sfx.wav?v=3')).then((r) => r.arrayBuffer()).catch(() => null);
+const track = (src, to) => { const a = new Audio(src); ac.createMediaElementSource(a).connect(to); return a; };
 export async function unlock() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); mix(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-  ac = new C(); ac.resume(); out = ac.createGain(); out.gain.value = 0.9; out.connect(ac.destination);
-  song = new Audio(new URL('./sfx/bossa.mp3', import.meta.url)); song.loop = true; songG = ac.createGain(); songG.gain.value = 0; ac.createMediaElementSource(song).connect(songG).connect(out); hall = ac.createGain(); hall.gain.value = 0; hall.connect(out); mix();
-  const d = await raw; if (d) buf = await ac.decodeAudioData(d); const h = await file('./sfx/hall.mp3'); if (!h) return;
-  const s = ac.createBufferSource(); s.buffer = await ac.decodeAudioData(h); s.loop = true; s.loopStart = 0.2; s.loopEnd = 0.2 + HALL; s.connect(hall); s.start(0, 0.2);
+  ac = new C(); ac.resume(); const bus = (v, to) => { const g = ac.createGain(); g.gain.value = v; g.connect(to); return g; }; out = bus(0.9, ac.destination); songG = bus(0, out); cafeG = bus(0, out);
+  song = track(url(`./music/${SONGS[snd.song][0]}.mp3`), songG); song.onended = next;
+  cafe = [1, 2].map((n) => { const a = track(url(`./sfx/cafe${n}.mp3`), cafeG); a.loop = true; a.onloadedmetadata = () => { a.currentTime = Math.random() * a.duration * 0.8; }; return a; }); // 길이가 다른 둘을 겹쳐 같은 조합이 되풀이되지 않게
+  mix(); const d = await raw; if (d) buf = await ac.decodeAudioData(d);
 }
+export function next() { snd.song = (snd.song + 1) % SONGS.length; if (song) { song.src = url(`./music/${SONGS[snd.song][0]}.mp3`); mix(); } snd.change?.(); }
 export function mix() { // 켜고 끄기, 창을 가리면 멈춤
-  if (!ac) return; const t = ac.currentTime, m = snd.on && snd.music && !document.hidden; songG.gain.setTargetAtTime(m ? 0.42 : 0, t, 0.5); hall.gain.setTargetAtTime(snd.on && !document.hidden ? 0.75 : 0, t, 0.5);
-  if (m) song.play().catch(() => {}); else song.pause();
+  if (!ac) return; const t = ac.currentTime, on = snd.on && !document.hidden, m = on && snd.music; songG.gain.setTargetAtTime(m ? 0.42 : 0, t, 0.5); cafeG.gain.setTargetAtTime(on ? 0.45 : 0, t, 0.5);
+  for (const [a, v] of [[song, m], [cafe[0], on], [cafe[1], on]]) if (v) a.play().catch(() => {}); else a.pause();
 }
 document.addEventListener('visibilitychange', mix);
 function play(name, gain, rate = 1, cut = 20000) {
@@ -22,4 +25,4 @@ export const ball = (v) => play('ball', Math.min(1, v / 3), 1, Math.min(20000, 2
 export const rail = (v) => v > 0.12 && play('rail', Math.min(0.5, v * 0.15), 1, 1200 + v * 900);
 export const cue = (v, miss) => (miss ? play('miss', 0.7, 1.2) : play('cue', 0.12 + Math.min(1, v / 5) * 0.6, 1, 3000 + v * 2500));
 export const coin = () => play('coin', 0.5);
-export const state = () => ({ ctx: ac?.state, loaded: !!buf, song: song && [song.paused, +song.currentTime.toFixed(1), song.duration, songG.gain.value.toFixed(2)], hall: hall?.gain.value.toFixed(2) });
+export const state = () => ({ ctx: ac?.state, loaded: !!buf, tracks: ac && [song, ...cafe].map((a) => [a.src.split('/').pop(), a.paused, +a.currentTime.toFixed(1), +a.duration.toFixed(1), a.error?.code]), song, cafe });

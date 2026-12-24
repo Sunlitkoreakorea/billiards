@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
-import { Stage, P } from './stage.js'; import { TABLES, makeBall, cloneBall, strike, simulate, advance, minElev } from './physics.js';
-import { MODES, startLayout, judge } from './rules.js'; import { LEVELS, plan } from './ai.js'; import { CUES, stat } from './cues.js'; import { STEPS, groupOf } from './tutorial.js?v=3'; import * as SND from './sound.js?v=3';
+import { Stage, P } from './stage.js?v=4'; import { TABLES, makeBall, cloneBall, strike, simulate, advance, minElev } from './physics.js';
+import { MODES, startLayout, judge } from './rules.js'; import { LEVELS, plan } from './ai.js'; import { CUES, stat } from './cues.js'; import { STEPS, groupOf } from './tutorial.js?v=3'; import * as SND from './sound.js?v=4';
 const $ = (s) => document.querySelector(s), KEY = 'billiards/v1', V3 = THREE.Vector3, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const save = Object.assign({ coins: 0, owned: ['house'], cue: 'house', mode: 'four', tut: [], sound: true, music: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} $('#coins b').textContent = save.coins.toLocaleString(); };
@@ -22,7 +22,7 @@ $('#lv').innerHTML = Object.entries(LEVELS).map(([k, l]) => `<button data-l="${k
 $('#lv').onclick = (e) => { const b = e.target.closest('button'); if (b) start('ai', b.dataset.l); };
 function stepList() { show('steps'); $('#stepList').innerHTML = STEPS.map((s, i) => (i && groupOf(s) === groupOf(STEPS[i - 1]) ? '' : `<h3>${groupOf(s)}</h3>`) + `<button data-i="${i}">${s.name}<small>${save.tut.includes(i) ? '완료' : '50코인'}</small></button>`).join(''); }
 $('#stepList').onclick = (e) => { const b = e.target.closest('button'); if (b) startStep(+b.dataset.i); };
-const muteUI = () => { SND.snd.on = save.sound; SND.snd.music = save.music; $('#mute').textContent = save.sound ? '소리 켬' : '소리 끔'; $('#music').textContent = save.music ? '음악 켬' : '음악 끔'; SND.mix(); }; $('#music').onclick = () => { save.music = !save.music; SND.unlock(); muteUI(); store(); }; $('#mute').onclick = () => { save.sound = !save.sound; SND.unlock(); muteUI(); store(); };
+const muteUI = () => { SND.snd.on = save.sound; SND.snd.music = save.music; $('#mute').textContent = save.sound ? '소리 켬' : '소리 끔'; $('#music').textContent = save.music ? '음악 켬' : '음악 끔'; SND.mix(); }, songUI = () => { const [, t, by] = SND.SONGS[SND.snd.song]; $('#song').textContent = `${t}, ${by}`; }; SND.snd.change = songUI; songUI(); $('#next').onclick = () => { save.music = save.sound = true; SND.unlock(); SND.next(); muteUI(); store(); }; $('#music').onclick = () => { save.music = !save.music; SND.unlock(); muteUI(); store(); }; $('#mute').onclick = () => { save.sound = !save.sound; SND.unlock(); muteUI(); store(); };
 
 // ---------- 상점 ----------
 let sel = 'house';
@@ -41,7 +41,7 @@ function startStep(i) { const s = STEPS[i]; Object.assign(S, { kind: 'tut', step
 const who = (i) => S.kind === 'ai' ? (i ? 'AI' : '나') : i ? '노란 공' : '흰 공';
 function ready(cut) { // 다음 샷 준비
   S.play = null; S.rails = 0; S.pull = 0; S.a = S.b = 0; S.lift = 0; $('#elev').value = 0; stage.setCue(cueSpec()); stage.cue.visible = true; S.gap = 0.02; S.up = 0;
-  const b = me(), o = S.balls[S.kind === 'tut' ? 0 : 2]; if (o && o !== b) S.phi = Math.atan2(o.y - b.y, o.x - b.x); S.phase = isAI() ? 'ai' : 'aim'; $('#hud').classList.toggle('busy', isAI()); $('#stand').textContent = '일어서서 보기'; board(); dial(); power(); S.dirty = true; if (cut) S.snap = true; if (isAI()) think();
+  const b = me(), o = S.balls[S.kind === 'tut' ? 0 : 2]; if (o && o !== b) S.phi = Math.atan2(o.y - b.y, o.x - b.x); S.phase = isAI() ? 'ai' : 'aim'; $('#hud').classList.toggle('busy', isAI()); $('#stand').textContent = '위에서 보기'; board(); dial(); power(); S.dirty = true; if (cut) S.snap = true; if (isAI()) think();
 }
 function board() { if (S.kind === 'tut') { $('#score').innerHTML = tutBoard(); return; } if (S.kind === 'free') { $('#score').innerHTML = ''; return; } const M = MODES[S.mode], c = ['#f4f0e4', '#f2b50f'], p = (i) => `<div class="${S.turn === i ? 'on' : ''}"><i style="background:${c[i]}"></i>${who(i)}<b>${S.score[i]}</b></div>`; $('#score').innerHTML = p(0) + `<span class="num">${M.target}점, ${S.inning}/${M.innings}</span>` + p(1); }
 function tutBoard() { const s = STEPS[S.step], G = STEPS.filter((x) => groupOf(x) === groupOf(s)), three = s.rule === 'three' || (s.goal && s.mode === 'three'); return `<div class="on">${groupOf(s)} ${G.indexOf(s) + 1}/${G.length}</div>` + (s.goal ? `<div class="on"><i style="background:#f4f0e4"></i>점수<b>${S.tutScore}</b></div>` : '') + (three ? `<div class="on">쿠션<b>${S.rails}</b></div>` : ''); }
@@ -79,7 +79,7 @@ $('#elev').oninput = (e) => { S.lift = e.target.value * Math.PI / 180; S.dirty =
 function power() { const H = $('#power').clientHeight || 300; $('#power i').style.transform = `translateY(${S.pull * (H - 40)}px)`; const h = S.kind === 'tut'; $('#power em').hidden = !h; if (h) $('#power em').style.top = 10 + pullOf(STEPS[S.step].V) * (H - 40) + 'px'; }
 let py = 0; const setPull = (p) => { S.pull = clamp(p, 0, 1); S.dirty = true; power(); }, release = (ok) => { const p = S.pull; if (ok && p > 0.04 && canAim() && !S.stand) { shoot(shotNow(powerV(p))); } setPull(0); };
 grab($('#power'), (e, first) => { if (first) py = e.clientY; if (!S.stand) setPull((e.clientY - py) / (Math.min($('#power').clientHeight, innerHeight - py - 6) - 40 > 120 ? $('#power').clientHeight - 40 : Math.max(60, innerHeight - py - 10))); }, release);
-const stand = (v) => { if (v && (S.screen !== 'hud' || S.phase === 'over')) return; if (v && !S.stand) S.standPhi = S.phi; S.stand = v; if (v) { charge = false; setPull(0); } }; const sb = $('#stand'); sb.onpointerdown = (e) => { sb.setPointerCapture(e.pointerId); stand(true); }; sb.onpointerup = sb.onpointercancel = () => stand(false); sb.oncontextmenu = (e) => e.preventDefault();
+const stand = (v) => { if (v && (S.screen !== 'hud' || S.phase === 'over')) return; if (v && !S.stand) S.top = null; S.stand = v; $('#hud').classList.toggle('stand', v); if (v) { charge = false; setPull(0); } }; const sb = $('#stand'); sb.onpointerdown = (e) => { sb.setPointerCapture(e.pointerId); stand(true); }; sb.onpointerup = sb.onpointercancel = () => stand(false); sb.oncontextmenu = (e) => e.preventDefault();
 const SHOOT = new Set(['KeyS', 'ArrowDown']), TIP = { KeyI: [0, 1], KeyK: [0, -1], KeyJ: [-1, 0], KeyL: [1, 0] };
 let charge = false; addEventListener('keydown', (e) => { if (S.screen !== 'hud' || e.target.type === 'range') return; const f = e.shiftKey ? 0.0006 : 0.006; if (e.key === 'ArrowLeft') turn(-f); else if (e.key === 'ArrowRight') turn(f); else if (TIP[e.code]) { if (canAim()) setTip(S.a + TIP[e.code][0] * 0.03, S.b + TIP[e.code][1] * 0.03); } else if (e.code === 'Space') { if (e.target.closest?.('button')) e.target.blur(); if (!e.repeat) stand(true); } else if (SHOOT.has(e.code)) { if (!e.repeat && canAim() && !S.stand) charge = true; } else if (e.key === 'Escape') { charge = false; setPull(0); return; } else return; e.preventDefault(); });
 addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); stand(false); } if (SHOOT.has(e.code) && charge) { charge = false; release(true); } }); addEventListener('blur', () => { charge = false; stand(false); setPull(0); });
@@ -105,11 +105,11 @@ function step(dt) {
   camera(dt);
 }
 const FAR = new V3();
-function camera(dt) { const portrait = stage.aspect < 1, b = S.phase === 'roll' ? S.play.from : me(); if (!b || S.phase === 'over') return stage.moveCam(stage.pos, stage.look, 0); let phi = S.phi, pos, look, k = 9; const el = S.phase === 'aim' || S.phase === 'ai' ? elevNow() : S.shot.elev;
-  if (S.stand) { if (S.phase === 'aim') S.standPhi = phi; const q = S.standPhi ?? phi, c = Math.cos(q), s = Math.sin(q), R = (portrait ? 2.5 : 2.05) * (0.62 + 0.38 * Math.abs(c)) + 0.6; pos = P(-c * R, -s * R, 1.55 + (portrait ? 0.35 : 0)); look = P(c * 0.1, s * 0.1, -0.05); k = 6; }
+function camera(dt) { const portrait = stage.aspect < 1, b = S.phase === 'roll' ? S.play.from : me(); if (!b || S.phase === 'over') return stage.moveCam(stage.pos, stage.look, 0); let phi = S.phi, pos, look, up, k = 9; const el = S.phase === 'aim' || S.phase === 'ai' ? elevNow() : S.shot.elev;
+  if (S.stand) { const v = S.top ??= stage.topView(phi); pos = P(0, 0, v.h); look = P(0, 0, 0); up = v.up; k = 7; }
   else if (S.phase === 'roll') { const n = S.play.now?.[S.turn] || b, c = Math.cos(phi), s = Math.sin(phi), q = S.lookAt ??= { x: n.x, y: n.y }; q.x += (n.x - q.x) * (1 - Math.exp(-2.2 * dt)); q.y += (n.y - q.y) * (1 - Math.exp(-2.2 * dt)); const D = portrait ? 1.5 : 1.2; pos = P(b.x - c * D, b.y - s * D, 0.68); look = P(q.x * 0.6 + c * 0.25, q.y * 0.6 + s * 0.25, 0); k = 2.4; }
   else { S.lookAt = null; const pt = Math.max(S.pitch, Math.min(el + 0.15, 0.62)) + (S.phase === 'ai' ? 0.14 : 0), off = ease(clamp((el - 0.3) / 0.3, 0, 1)) * 0.5, D = portrait ? 1.0 : 0.82; const c = Math.cos(phi + off), s = Math.sin(phi + off); pos = P(b.x - c * D * Math.cos(pt), b.y - s * D * Math.cos(pt), 0.03 + D * Math.sin(pt)); look = P(b.x + Math.cos(phi) * 0.42, b.y + Math.sin(phi) * 0.42, 0.0); k = S.phase === 'ai' ? 5 : 16; }
-  stage.moveCam(pos, look, S.snap ? 1 : 1 - Math.exp(-k * dt)); S.snap = false; }
+  stage.moveCam(pos, look, S.snap ? 1 : 1 - Math.exp(-k * dt), up); S.snap = false; }
 let last = performance.now(); function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); stage.perf((now - last) / 1000); last = now; step(dt); stage.render(S.screen === 'shop', S.clock); requestAnimationFrame(loop); }
 muteUI(); store(); home(); requestAnimationFrame(loop);
 window.__b = { S, SND, save, stage, step, start, startStep, shoot, shotNow, powerV, setTip, shop, store, home, run: (s) => { for (let t = 0; t < s; t += 1 / 60) step(1 / 60); stage.render(S.screen === 'shop', S.clock); } };

@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { TABLES } from './physics.js'; import * as TX from './textures.js';
-const V3 = THREE.Vector3, Std = (o) => new THREE.MeshStandardMaterial(o);
+const V3 = THREE.Vector3, UP = new V3(0, 1, 0), Std = (o) => new THREE.MeshStandardMaterial(o);
 export const P = (x, y, z = 0) => new V3(x, z, -y); // 물리 좌표 → 화면 좌표
 const COLORS = [['#f4f0e4', '#c01f2a'], ['#f2b50f', '#b5202a'], ['#b80f1c', '#f3e9d6'], ['#b80f1c', '#f3e9d6']];
 
@@ -28,7 +28,7 @@ function vert(c) { const d = document.createElement('canvas'); d.width = c.heigh
 export class Stage {
   constructor(canvas) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.dpr = Math.min(devicePixelRatio || 1, 2); this.slow = 0; this.cam = new THREE.PerspectiveCamera(42, 1, 0.02, 40); this.pos = new V3(2, 1, 2); this.look = new V3(); this.tex = COLORS.map(([a, b]) => TX.ballTex(a, b));
+    this.dpr = Math.min(devicePixelRatio || 1, 2); this.slow = 0; this.cam = new THREE.PerspectiveCamera(42, 1, 0.02, 40); this.pos = new V3(2, 1, 2); this.look = new V3(); this.up = new V3(0, 1, 0); this.tex = COLORS.map(([a, b]) => TX.ballTex(a, b));
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#0b0807'); this.balls = []; this.env(); this.room(); this.shopScene(); this.resize(); addEventListener('resize', () => this.resize());
   }
   env() { // 공에 비칠 조명과 방
@@ -84,7 +84,11 @@ export class Stage {
   shopScene() { const s = this.shop = new THREE.Scene(); s.background = new THREE.Color('#120d0b'); s.environment = this.envMap; s.environmentIntensity = 0.9; const l = new THREE.DirectionalLight('#fff0dc', 2.6); l.position.set(1, 2, 3); s.add(l); this.shopCam = new THREE.PerspectiveCamera(30, 1, 0.01, 20); this.shopG = new THREE.Group(); s.add(this.shopG); }
   shopCue(spec) { this.shopG.clear(); const c = makeCue(spec); this.shopSpin = c; c.position.y = -0.71; const h = new THREE.Group(); h.add(c); this.shopHold = h; this.shopG.add(h); }
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.aspect = w / h; this.cam.aspect = w / h; this.cam.fov = w < h ? 58 : 42; this.cam.updateProjectionMatrix(); }
-  moveCam(pos, look, k) { this.pos.lerp(pos, k); this.look.lerp(look, k); this.cam.position.copy(this.pos); this.cam.lookAt(this.look); }
+  moveCam(pos, look, k, up = UP) { this.pos.lerp(pos, k); this.look.lerp(look, k); this.up.lerp(up, k); this.cam.position.copy(this.pos); this.cam.up.copy(this.up).normalize(); this.cam.lookAt(this.look); }
+  topView(phi) { // 바로 위에서. 가로 화면은 테이블을 눕히고 세로 화면은 세운다. 치는 쪽이 아래로 오게 방향을 고른다
+    const wide = this.aspect >= 1, L = this.T.L + 0.4, W = this.T.W + 0.4, t = Math.tan(this.cam.fov * Math.PI / 360), h = wide ? Math.max(W / 2 / t, L / 2 / t / this.aspect) : Math.max(L / 2 / t, W / 2 / t / this.aspect);
+    const s = (wide ? Math.sin(phi) : Math.cos(phi)) < 0 ? -1 : 1; return { h: h * 1.1, up: wide ? P(0, s) : P(s, 0) };
+  }
   perf(dt) { if (document.hidden || dt > 0.2) return; this.slow = this.slow * 0.97 + dt * 0.03; if (this.slow > 0.026 && this.dpr > 0.8) { this.dpr = Math.max(0.75, this.dpr * 0.82); this.slow = 0.014; this.resize(); } }
   render(shop, t) {
     if (shop) { const p = this.aspect < 1, c = this.shopCam; c.aspect = this.aspect; c.position.set(0, 0, p ? 2.7 : 2.5); const w = innerWidth, h = innerHeight; if (p) c.setViewOffset(w, h, 0, -h * 0.085, w, h); else c.setViewOffset(w, h, -w * 0.19, h * 0.1, w, h); c.updateProjectionMatrix(); this.shopHold.rotation.y = t * 0.6; this.shopG.rotation.z = p ? -1.15 : -1.05; this.shopG.scale.setScalar(p ? 0.42 : 0.8); this.r.render(this.shop, c); return; }
