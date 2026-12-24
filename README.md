@@ -13,9 +13,10 @@
 
 | 쓰인 곳 | 녹음 | 올린 사람 |
 |---|---|---|
-| 큐 | [886454](https://freesound.org/s/886454/) | harrisonlace |
-| 약한 큐, 삑사리 | [675330](https://freesound.org/s/675330/) | craigsmith |
-| 공 | [404519](https://freesound.org/s/404519/), [703529](https://freesound.org/s/703529/), [539854](https://freesound.org/s/539854/) | JNi2, _StudentofSound_, Za-Games |
+| 큐, 삑사리 | [675330](https://freesound.org/s/675330/) | craigsmith |
+| 공 | [404519](https://freesound.org/s/404519/), [703529](https://freesound.org/s/703529/) | JNi2, _StudentofSound_ |
 | 쿠션 | [404519](https://freesound.org/s/404519/) | JNi2 |
-| 구르는 소리 | [708103](https://freesound.org/s/708103/) | Rinaldobowles56 |
+| 당구장 소리 | [68218](https://freesound.org/s/68218/) | damien bazin |
 | 코인 | [17502](https://freesound.org/s/17502/) | Jace |
+
+배경 음악: [more ice, please?](https://toveno-tea.itch.io/more-ice-please) (toveno, CC0). 곡을 되팔거나 자기 곡이라고 하지 말아 달라는 작곡가의 부탁이 있다.
