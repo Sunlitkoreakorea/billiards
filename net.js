@@ -68,7 +68,7 @@ function wire(p, ch) { p[ch.label] = ch; let buf = ''; const ready = () => { if 
   ch.onopen = ready; ch.onclose = () => drop(p); ready();
   ch.onmessage = ({ data }) => { if (peer !== p || typeof data !== 'string') return; try {
     if (ch.label === 'aim') { const v = JSON.parse(data); if (v.q > seqIn) { seqIn = v.q; onPose?.(v); } return; }
-    buf += data.slice(1); if (buf.length > 3e6) buf = ''; if (data[0] !== '.') return; const { n, turn, st, shot, phase } = JSON.parse(buf); buf = ''; onPose?.(null);
+    buf += data.slice(1); if (buf.length > 3e6) buf = ''; if (data[0] !== '.') return; const { n, turn, st, shot, phase, bye } = JSON.parse(buf); buf = ''; onPose?.(null); if (bye) { forS = ''; hang(); if (cur) onRec?.({ ...cur, left: 1 - me }, me); return; }
     if (cur && n === cur.n + 1 && cur.turn === 1 - me && cur.left < 0) { cur = { ...cur, n, turn, st, shot, phase }; onRec?.({ ...cur, live: true }, me); }
   } catch { buf = ''; } }; }
 const sendBig = (ch, s) => { try { for (let i = 0; i < s.length; i += CH) ch.send((i + CH < s.length ? '+' : '.') + s.slice(i, i + CH)); } catch {} }; // 못 보내도 서버로 간다
@@ -79,4 +79,4 @@ function rtcStart(other) { if (!window.RTCPeerConnection) return; sid = rid(); f
   unsub.push(onSnapshot(doc(db, 'billiards', code, 'rtc', other), (s) => { const d = s.data(); if (!d) return;
     if (me === 0) { if (d.s !== forS) { forS = d.s; tries = 0; offer(); } else if (d.sdp && d.id === offId && peer?.pc.signalingState === 'have-local-offer') { const p = peer; p.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }).catch(() => drop(p)); } }
     else if (d.sdp && d.to === sid && d.id !== offId) { offId = d.id; answer(d); } }, () => {})); }
-export function leave() { if (code && me >= 0) updateDoc(ref(), { left: me, at: serverTimestamp() }).catch(() => {}); stop(); code = null; me = -1; }
+export function leave() { if (code && me >= 0) updateDoc(ref(), { left: me, at: serverTimestamp() }).catch(() => {}); if (code && direct()) { const p = peer; peer = null; clearTimeout(p.t); sendBig(p.msg, '{"bye":1}'); setTimeout(() => p.pc.close(), 800); } stop(); code = null; me = -1; }
